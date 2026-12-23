@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 .claude/ciclo/ciclo.py status)",
+      "Bash(python3 .claude/ciclo/ciclo.py iniciar *)",
+      "Bash(python3 .claude/ciclo/ciclo.py congelar)",
+      "Bash(python3 .claude/ciclo/ciclo.py verificar)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet test *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/ciclo/ciclo.py\" guarda" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/ciclo/ciclo.py\" parada" }
+        ]
+      }
+    ]
+  }
+}

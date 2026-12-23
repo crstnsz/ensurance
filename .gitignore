@@ -1,0 +1,12 @@
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+.idea/
+__pycache__/
+
+# ciclo TDD: estado transitório local
+.claude/ciclo/estado.json
+.claude/settings.local.json
+CLAUDE.local.md

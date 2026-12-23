@@ -1,0 +1,7 @@
+{
+  "comando_testes": "dotnet test",
+  "testes": ["tests/**", "**/*.Tests/**", "**/*Tests.cs"],
+  "producao": ["src/**"],
+  "ignorar": ["**/bin/**", "**/obj/**", "**/TestResults/**"],
+  "exigir_ciclo": true
+}

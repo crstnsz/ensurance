@@ -1,0 +1,338 @@
+# Spec Delta
+
+## Purpose
+
+Define o catálogo de regras embutidas que podem ser usadas dentro de `That(x => ...)` na v1 da Ensurance, cobrindo as
+validações do Dawn.Guard e do FluentValidation, e o comportamento comum a todas as regras (null, gravidade, código e
+mensagem padrão).
+
+## ADDED Requirements
+
+### Requirement: Comportamento comum das regras
+Toda regra embutida SHALL ser um método encadeável sobre as regras do valor atual e SHALL devolver a cadeia para
+permitir a próxima regra. Ao falhar, a regra MUST produzir um erro com o código `Ensure.<NomeDaRegra>` e com a mensagem
+padrão da cultura vigente. Os argumentos da regra MUST estar disponíveis como placeholders (`{Max}`, `{Min}`...).
+
+#### Scenario: Encadeamento e código do erro
+- **GIVEN** `nome.Ensure().That(n => n.MinLength(3).MaxLength(10))` com `nome = "ab"`
+- **WHEN** o resultado é obtido com `ToResult()`
+- **THEN** existe um erro com `Code = "Ensure.MinLength"`
+- **AND** a mensagem padrão em pt-BR é formatada com `{Min} = 3`
+
+#### Scenario: Argumento da regra como placeholder
+- **GIVEN** `.MaxLength(30).WithMessage("{Name} aceita no máximo {Max} caracteres")` sobre um valor com 31 caracteres
+- **WHEN** a regra falha
+- **THEN** a mensagem contém "no máximo 30 caracteres"
+
+### Requirement: Regras ignoram null
+Toda regra embutida, exceto `NotNull` e `Filled`, MUST ser ignorada (considerada aprovada) quando o valor atual é null. Isso vale
+também para os tipos-valor anuláveis (`int?`, `bool?`, `DateTime?`, enums anuláveis).
+
+#### Scenario: Campo opcional
+- **GIVEN** `apelido.Ensure().That(a => a.MinLength(3).Matches(@"\A[a-z]+\z"))` com `apelido = null`
+- **WHEN** o resultado é obtido
+- **THEN** o resultado é válido, sem erros
+
+#### Scenario: Tipo-valor anulável
+- **GIVEN** `int? idade = null` e `idade.Ensure().That(i => i.Positive())`
+- **WHEN** o resultado é obtido
+- **THEN** o resultado é válido
+
+### Requirement: Gravidade das regras
+`NotNull` SHALL ser a única regra embutida crítica por natureza; a sua gravidade MUST NOT ser rebaixada. Todas as demais
+regras embutidas SHALL ser normais por padrão e MUST poder ser marcadas como críticas na chamada com `.Critical()`.
+
+#### Scenario: NotNull para a cadeia
+- **GIVEN** `x.NotNull().MinLength(3)` com o valor null
+- **WHEN** a validação roda
+- **THEN** existe só o erro `Ensure.NotNull`, marcado como crítico
+
+#### Scenario: Regra normal promovida a crítica
+- **GIVEN** `t.Matches(@"\A\d+\z").Critical()` com o valor `"abc"`, seguido de `.Modify(t => int.Parse(t))`
+- **WHEN** a validação roda
+- **THEN** o erro `Ensure.Matches` é crítico e o `Modify` não é executado
+
+### Requirement: Regras de null
+O catálogo SHALL incluir `NotNull()` (falha se o valor é null; torna o tipo não anulável para as regras seguintes no
+caso de tipos de referência) e `Null()` (falha se o valor não é null).
+
+#### Scenario: NotNull com string
+- **GIVEN** `string? s = null` e `s.Ensure().That(x => x.NotNull())`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.NotNull`
+
+#### Scenario: NotNull muda o tipo
+- **GIVEN** `string? s = "a"` e `string r = s.Ensure().That(x => x.NotNull().MinLength(1)).GetOrThrow()`
+- **WHEN** o código é compilado com nullability habilitada
+- **THEN** a atribuição a `string` não gera warning de nullability
+
+#### Scenario: Null exige ausência
+- **GIVEN** `s = "a"` e `s.Ensure().That(x => x.Null())`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Null`
+
+### Requirement: Regras de igualdade
+O catálogo SHALL incluir `Equal(valor)`, `NotEqual(valor)` (ambas com sobrecarga de `IEqualityComparer<T>`; para string,
+também com `StringComparison`), `Default()` e `NotDefault()` (para tipos-valor). A comparação de string padrão MUST ser
+ordinal.
+
+#### Scenario: Equal com comparação ordinal
+- **GIVEN** `s = "abc"` e `x.Equal("ABC")`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Equal`
+
+#### Scenario: Equal ignorando maiúsculas
+- **GIVEN** `s = "abc"` e `x.Equal("ABC", StringComparison.OrdinalIgnoreCase)`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+#### Scenario: NotDefault em Guid
+- **GIVEN** `Guid id = Guid.Empty` e `id.Ensure().That(x => x.NotDefault())`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.NotDefault`
+
+### Requirement: Regras de comparação
+Para valores `IComparable<T>`, o catálogo SHALL incluir `Min(v)` (>= v), `Max(v)` (<= v), `GreaterThan(v)`,
+`LessThan(v)`, `InRange(min, max)` (inclusivo) e `InRangeExclusive(min, max)`. Para números, SHALL incluir também
+`Zero()`, `NotZero()`, `Positive()`, `NotPositive()`, `Negative()` e `NotNegative()`.
+
+#### Scenario: InRange inclusivo
+- **GIVEN** `idade = 150` e `x.InRange(0, 150)`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+#### Scenario: InRangeExclusive
+- **GIVEN** `idade = 150` e `x.InRangeExclusive(0, 150)`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.InRangeExclusive` com `{Min} = 0` e `{Max} = 150` disponíveis na mensagem
+
+#### Scenario: Positive em decimal
+- **GIVEN** `preco = 0m` e `x.Positive()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Positive`
+
+#### Scenario: Comparação com datas
+- **GIVEN** `data = 2026-01-01` e `x.Min(new DateOnly(2026, 6, 1))`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Min`, com a data formatada na cultura da mensagem
+
+### Requirement: Regra de precisão decimal
+O catálogo SHALL incluir `PrecisionScale(precision, scale, ignoreTrailingZeros)` para `decimal`, falhando quando o
+valor tem mais dígitos no total do que `precision` ou mais casas decimais do que `scale`.
+
+#### Scenario: Casas decimais demais
+- **GIVEN** `valor = 12.345m` e `x.PrecisionScale(4, 2, ignoreTrailingZeros: false)`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.PrecisionScale`
+
+#### Scenario: Zeros à direita ignorados
+- **GIVEN** `valor = 12.300m` e `x.PrecisionScale(4, 2, ignoreTrailingZeros: true)`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+### Requirement: Regras booleanas
+O catálogo SHALL incluir `True()` e `False()` para `bool` e `bool?`.
+
+#### Scenario: Aceite de termos
+- **GIVEN** `aceitouTermos = false` e `x.True()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.True`
+
+### Requirement: Regra Filled
+O catálogo SHALL incluir `Filled()` para string, equivalente a `!string.IsNullOrWhiteSpace(valor)`, e é a segunda
+exceção à regra do null. Com null, `Filled()` MUST falhar com um erro **normal** e MUST substituir o valor por
+`string.Empty` para o restante da cadeia, que enxerga o tipo como não anulável (`string?` → `string`). `Filled()`
+MUST NOT ser crítico por natureza; para parar o ramo com null, usa-se `NotNull()`.
+
+#### Scenario: Filled com null
+- **GIVEN** `string? nome = null` e `nome.Ensure().That(n => n.Filled())`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Filled`, não crítico
+
+#### Scenario: O null vira vazio para o resto da cadeia
+- **GIVEN** `string? nome = null` e `nome.Ensure().That(n => n.Filled()).Modify(n => n.Trim()).ToResult()`
+- **WHEN** a validação roda
+- **THEN** o `Modify` recebe `""` (e não null), sem `NullReferenceException`
+- **AND** o resultado é inválido, com o erro `Ensure.Filled`
+
+#### Scenario: Filled com espaços
+- **GIVEN** `nome = "   "` e `x.Filled()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Filled`
+
+#### Scenario: Parar no null com NotNull
+- **GIVEN** `string? nome = null` e `x.NotNull().Filled().MinLength(3)`
+- **WHEN** a validação roda
+- **THEN** existe só o erro `Ensure.NotNull`, crítico
+
+#### Scenario: Filled muda o tipo
+- **GIVEN** `string? entrada = "Ana"` e `string nome = entrada.Ensure().That(n => n.Filled()).Modify(n => n.Trim()).GetOrThrow()`
+- **WHEN** o código é compilado com nullability habilitada
+- **THEN** não há warning de nullability no `Modify` nem na atribuição
+
+### Requirement: Regras de string: conteúdo e tamanho
+O catálogo SHALL incluir `Empty()`, `NotEmpty()`, `WhiteSpace()`, `NotWhiteSpace()`, `Length(n)`, `NotLength(n)`,
+`MinLength(n)`, `MaxLength(n)` e `LengthInRange(min, max)`. O tamanho MUST ser contado em `char` (`string.Length`).
+
+#### Scenario: NotWhiteSpace
+- **GIVEN** `nome = "   "` e `x.NotWhiteSpace()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.NotWhiteSpace`
+
+#### Scenario: NotEmpty aceita espaços
+- **GIVEN** `nome = "   "` e `x.NotEmpty()`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+#### Scenario: LengthInRange
+- **GIVEN** `cep = "123"` e `x.LengthInRange(8, 9)`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.LengthInRange`
+
+### Requirement: Regras de string: prefixo, sufixo e padrão
+O catálogo SHALL incluir `StartsWith(s)`, `DoesNotStartWith(s)`, `EndsWith(s)` e `DoesNotEndWith(s)` (ordinais por
+padrão, com sobrecarga de `StringComparison`), além de `Matches(padrão)` e `DoesNotMatch(padrão)` (aceitando `string`
+ou `Regex`). A avaliação de padrões MUST usar um tempo limite (timeout) para mitigar ReDoS.
+
+#### Scenario: Matches
+- **GIVEN** `cep = "12345-678"` e `x.Matches(@"\A\d{8}\z")`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Matches`
+
+#### Scenario: StartsWith ordinal
+- **GIVEN** `codigo = "br-001"` e `x.StartsWith("BR")`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.StartsWith`
+
+#### Scenario: Padrão que estoura o tempo limite
+- **GIVEN** um padrão com backtracking catastrófico e uma entrada maliciosa
+- **WHEN** a avaliação excede o tempo limite
+- **THEN** a exceção de timeout sobe (regra geral: código do usuário sempre sobe) e não vira erro de validação
+
+### Requirement: Regras de string: formatos
+O catálogo SHALL incluir `Email()` (verificação simples: um `@` que não está no início nem no fim), `CreditCard()`
+(dígitos, com espaços e hífens aceitos, validados pelo algoritmo de Luhn) e `EnumName<TEnum>(ignoreCase)` (o texto é
+o nome de um membro do enum).
+
+#### Scenario: Email simples
+- **GIVEN** `email = "fulano@"` e `x.Email()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Email`
+
+#### Scenario: CreditCard com Luhn
+- **GIVEN** `numero = "4111 1111 1111 1111"` e `x.CreditCard()`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+#### Scenario: EnumName sem diferenciar maiúsculas
+- **GIVEN** `tipo = "juridica"`, `x.EnumName<TipoPessoa>(ignoreCase: true)` e `TipoPessoa.Juridica` existe
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+### Requirement: Regras de coleção
+Para coleções, o catálogo SHALL incluir `Empty()`, `NotEmpty()`, `Count(n)`, `NotCount(n)`, `MinCount(n)`,
+`MaxCount(n)`, `CountInRange(min, max)`, `Contains(item)`, `DoesNotContain(item)`, `DoesNotContainNull()` e
+`DoesNotContainDuplicate()` (as de item com sobrecarga de `IEqualityComparer`).
+
+#### Scenario: NotEmpty em lista
+- **GIVEN** `itens = []` e `x.NotEmpty()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.NotEmpty`
+
+#### Scenario: Duplicados
+- **GIVEN** `tags = ["a", "b", "a"]` e `x.DoesNotContainDuplicate()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.DoesNotContainDuplicate`
+
+### Requirement: Regras de pertinência
+Para qualquer tipo, o catálogo SHALL incluir `In(colecao)` e `NotIn(colecao)`, que verificam se o valor pertence (ou
+não) à coleção informada, com sobrecarga de `IEqualityComparer<T>`.
+
+#### Scenario: In
+- **GIVEN** `uf = "XX"` e `x.In(["SP", "RJ", "MG"])`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.In`
+
+### Requirement: Regras de enum
+Para enums (e enums anuláveis), o catálogo SHALL incluir `Defined()` (o valor é um membro definido),
+`HasFlag(flag)` e `DoesNotHaveFlag(flag)`.
+
+#### Scenario: Enum fora do intervalo
+- **GIVEN** `nivel = (NivelErro)4`, sem membro 4, e `x.Defined()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Defined`
+
+### Requirement: Regras de ponto flutuante
+Para `float` e `double` (e anuláveis), o catálogo SHALL incluir `NotNaN()` e `NotInfinity()`.
+
+#### Scenario: NaN
+- **GIVEN** `media = double.NaN` e `x.NotNaN()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.NotNaN`
+
+### Requirement: Regras de data e hora
+Para `DateTime`, `DateTimeOffset`, `DateOnly` e `TimeOnly` (e anuláveis), o catálogo SHALL incluir `GreaterThan(v)`,
+`LessThan(v)`, `Min(v)`, `Max(v)`, `InRange(min, max)` e `InRangeExclusive(min, max)`. Para `DateTime`, SHALL incluir
+também `KindSpecified()` e `KindUnspecified()`, que verificam o `DateTime.Kind`.
+
+#### Scenario: Data no intervalo
+- **GIVEN** `entrega = new DateOnly(2026, 12, 25)` e `x.InRange(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 20))`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.InRange`, com `{Min}` e `{Max}` formatados como datas na cultura da mensagem
+
+#### Scenario: Data futura
+- **GIVEN** `agendamento = DateTimeOffset.UtcNow.AddDays(-1)` e `x.GreaterThan(DateTimeOffset.UtcNow)`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.GreaterThan`
+
+#### Scenario: Intervalo exclusivo de horário
+- **GIVEN** `hora = new TimeOnly(18, 0)` e `x.InRangeExclusive(new TimeOnly(8, 0), new TimeOnly(18, 0))`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.InRangeExclusive`
+
+#### Scenario: Kind não especificado
+- **GIVEN** `quando = new DateTime(2026, 1, 1)` (Kind = Unspecified) e `x.KindSpecified()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.KindSpecified`
+
+### Requirement: Regras de URI
+Para `Uri`, o catálogo SHALL incluir `Absolute()`, `Relative()`, `Scheme(s)`, `NotScheme(s)`, `Http()` e `Https()`.
+
+#### Scenario: Exige HTTPS
+- **GIVEN** `url = new Uri("http://exemplo.com")` e `x.Https()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Https`
+
+### Requirement: Regra livre Must
+O catálogo SHALL incluir `Must(predicado, code, message)`, em que `message` MUST ser uma `LocalizedMessage`; a
+biblioteca MUST NOT procurar a mensagem de um `Must` nas suas tabelas embutidas. O `code` MUST NOT usar o prefixo
+reservado `Ensure.`.
+
+#### Scenario: Regra personalizada
+- **GIVEN** a regra `r.Must(v => CpfValidator.IsValid(v), code: "Cpf", message: new LocalizedMessage("empresa.cpf"))`
+- **WHEN** ela falha
+- **THEN** o erro tem `Code = "Cpf"` e a mensagem vem da chave `empresa.cpf`
+
+#### Scenario: Chave não encontrada
+- **GIVEN** um `Must` com `new LocalizedMessage("empresa.cpf")` e nenhuma tabela com essa chave
+- **WHEN** ele falha
+- **THEN** a mensagem do erro é `"empresa.cpf"`
+
+#### Scenario: Prefixo reservado
+- **WHEN** um `Must` é declarado com `code: "Ensure.Cpf"`
+- **THEN** a biblioteca rejeita a declaração com uma exceção de argumento
+
+### Requirement: Fora do catálogo da v1
+A v1 MUST NOT incluir: guards de estado (`Operation`, `Support`, `Disposal`), `Require<TException>`, `Clone`, `Wrap`,
+`Same`/`NotSame`, `NotAllNull`, `ContainsNull`, `Compatible`/`Cast`/`Type`, guards de `MailAddress`, comparações entre
+propriedades nas regras (usa-se `Must` no objeto pai) e as variantes de infinito positivo/negativo e igualdade aproximada.
+
+#### Scenario: Comparação entre propriedades via Must no pai
+- **GIVEN** `periodo.Ensure().That(p => p.Must(x => x.Fim > x.Inicio, code: "Periodo.Ordem", message: new LocalizedMessage("periodo.ordem")))`
+- **AND** `Fim < Inicio`
+- **WHEN** a validação roda
+- **THEN** existe um erro com `Code = "Periodo.Ordem"` e `Path = "periodo"`
+
+#### Scenario: Sem regra com seletor de outra propriedade
+- **WHEN** os métodos públicos de regra da biblioteca são inspecionados (reflexão)
+- **THEN** nenhum recebe um seletor (`Func<,>` ou `Expression<>`) de outra propriedade como limite de comparação

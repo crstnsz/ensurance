@@ -1,0 +1,140 @@
+# Spec Delta
+
+## Purpose
+
+Define como uma validação termina na Ensurance: lançar exceção (`GetOrThrow`) ou devolver um resultado (`ToResult`), o
+tipo `EnsureResult<T>` e os seus casos `Valid<T>`/`Invalid<T>`, a combinação de vários valores (`Combine`), a conversão
+dos erros para APIs (`ToDictionary`) e a integração com LINQ.
+
+## ADDED Requirements
+
+### Requirement: GetOrThrow
+`GetOrThrow()` SHALL devolver o valor validado (já transformado pelos `Modify`) quando não há erros. Havendo erros, MUST
+lançar `EnsureException`, derivada de `ArgumentException`, com **todos** os erros acumulados em `.Errors`.
+
+#### Scenario: Valor válido
+- **GIVEN** `nome = " Ana "` e `nome.Ensure().That(n => n.Filled()).Modify(n => n.Trim()).GetOrThrow()`
+- **WHEN** a chamada termina
+- **THEN** o resultado é `"Ana"`
+
+#### Scenario: Todos os erros na exceção
+- **GIVEN** `{ Id = -1, Nome = "" }` validado com `Member(Id, Positive)` e `Member(Nome, Filled)`
+- **WHEN** `GetOrThrow()` é chamado
+- **THEN** é lançada uma `EnsureException` com dois erros em `.Errors`
+- **AND** ela pode ser capturada como `ArgumentException`
+
+### Requirement: GetOrThrow com exceção própria
+`GetOrThrow(fabrica)` SHALL receber uma função dos erros para uma exceção e MUST lançar a exceção devolvida por ela.
+Uma exceção lançada dentro da própria fábrica MUST subir (regra geral do código do usuário).
+
+#### Scenario: Exceção de domínio
+- **GIVEN** `.GetOrThrow(errs => new DominioException(errs))` com a validação falhando
+- **WHEN** a chamada termina
+- **THEN** é lançada uma `DominioException` com os erros
+
+### Requirement: ToResult e o tipo de resultado
+`ToResult()` SHALL devolver um `EnsureResult<T>`, que MUST ser `Valid<T>` ou `Invalid<T>`. Nenhum outro subtipo MUST
+poder existir fora da biblioteca (construtor da base `private protected`).
+
+#### Scenario: Resultado válido
+- **GIVEN** `idade = 30` e `idade.Ensure().That(i => i.InRange(0, 150)).ToResult()`
+- **WHEN** o resultado é inspecionado
+- **THEN** ele é um `Valid<int>` com `Value = 30`
+
+#### Scenario: Resultado inválido
+- **GIVEN** `idade = 200` e a mesma validação
+- **WHEN** o resultado é inspecionado
+- **THEN** ele é um `Invalid<int>` com o erro `Ensure.InRange` em `Errors`
+
+### Requirement: Valor inacessível em resultado inválido
+`Value` SHALL existir **somente** em `Valid<T>` e `Errors` **somente** em `Invalid<T>`; a base `EnsureResult<T>` MUST NOT
+expor nenhum dos dois. A base SHALL expor `IsValid`, `GetOrThrow()` e `Match()`. O acesso ao valor MUST
+exigir `is`/`switch` com o tipo, `Match`, `GetOrThrow`, `EnsureResult.Combine` (estático) ou LINQ.
+
+#### Scenario: Value não compila na base
+- **WHEN** o dev escreve `EnsureResult<int> r = ...; var v = r.Value;`
+- **THEN** o código não compila
+
+#### Scenario: Pattern matching com desconstrução
+- **WHEN** o dev escreve `r switch { Valid<int>(var v) => ..., Invalid<int>(var e) => ..., _ => throw new UnreachableException() }`
+- **THEN** o código compila, e `v` é o valor e `e` são os erros
+
+#### Scenario: IsValid sem acesso ao valor
+- **GIVEN** um `EnsureResult<int>` inválido
+- **WHEN** o dev consulta `r.IsValid`
+- **THEN** obtém `false`, sem acesso ao valor nem aos erros
+
+### Requirement: Match
+`Match(valido, invalido)` SHALL chamar exatamente uma das duas funções (com o valor ou com os erros) e devolver o
+resultado dela. É o caminho exaustivo, sem o `_ =>` exigido pelo `switch`.
+
+#### Scenario: Match numa API
+- **GIVEN** `r.Match(p => Results.Ok(p), e => Results.ValidationProblem(e.ToDictionary()))` com `r` inválido
+- **WHEN** a chamada termina
+- **THEN** a resposta é um `ValidationProblem` e a função de sucesso não é chamada
+
+### Requirement: Combine fluente
+Uma cadeia SHALL aceitar `.Combine(valor, regras, opções?)` para validar outro valor como ramo independente. O nome do
+valor combinado MUST vir de `[CallerArgumentExpression]`. Os erros de todos os valores MUST ser acumulados. O lambda de
+opções MUST ser o último parâmetro e opcional. Uma sobrecarga MUST aceitar uma cadeia `Ensuring<T>` inteira.
+
+#### Scenario: Vários argumentos, todos os erros
+- **GIVEN** `nome = ""`, `idade = 200`, `email = "x"`
+- **AND** `nome.Ensure().That(x => x.Filled()).Combine(idade, x => x.InRange(0, 150)).Combine(email, x => x.Email()).GetOrThrow()`
+- **WHEN** a chamada termina
+- **THEN** a `EnsureException` tem três erros, com `Path` `"nome"`, `"idade"` e `"email"`
+
+#### Scenario: Combine com cadeia inteira
+- **GIVEN** `.Combine(idade.Ensure().That(x => x.NotNull()).Modify(x => x.GetValueOrDefault()))` com `int? idade = 30`
+- **WHEN** a cadeia é válida
+- **THEN** o valor correspondente na tupla é o `int` 30
+
+### Requirement: Cadeia fechada depois do Combine
+Depois de um `Combine`, a cadeia MUST aceitar apenas outro `Combine`, `GetOrThrow()` ou `ToResult()`. O valor de sucesso
+MUST ser uma tupla com os valores na ordem em que foram combinados.
+
+#### Scenario: Tupla de sucesso
+- **WHEN** a mesma cadeia é válida
+- **THEN** `var (n, i, e) = ...GetOrThrow()` devolve os três valores, na ordem
+
+#### Scenario: Cadeia fecha depois do Combine
+- **WHEN** o dev escreve `.Combine(idade, x => x.Positive()).That(...)`
+- **THEN** o código não compila
+
+### Requirement: Combine estático
+`EnsureResult.Combine(r1, r2, ...)` SHALL juntar `EnsureResult` já prontos num único resultado: válido com a tupla dos
+valores se todos forem válidos; senão, inválido com os erros de **todos** os inválidos. O número máximo de valores
+combinados (no fluente e no estático) é definido no design.
+
+#### Scenario: Value objects
+- **GIVEN** `Cpf.Create("x")` e `Email.Create("y")`, ambos inválidos
+- **WHEN** `EnsureResult.Combine(Cpf.Create("x"), Email.Create("y"))` é obtido
+- **THEN** o resultado é inválido com os erros dos dois
+
+### Requirement: ToDictionary
+Uma lista de erros SHALL ter `ToDictionary()`, que devolve `IDictionary<string, string[]>` agrupando as mensagens por
+`Name`, no formato aceito por `Results.ValidationProblem(...)`. Erros com `Name` vazio (por `NoPath` sem `Name`) MUST
+ficar na chave `""`.
+
+#### Scenario: Agrupado por Name
+- **GIVEN** dois erros em `input.Senha` e um em `entrega.cep` (via `o.Name`)
+- **WHEN** `errors.ToDictionary()` é chamado
+- **THEN** o dicionário tem as chaves `"input.Senha"` (duas mensagens) e `"entrega.cep"` (uma mensagem)
+
+### Requirement: LINQ
+O núcleo SHALL oferecer `Select` e `SelectMany` sobre `EnsureResult<T>`, para query syntax, com a semântica padrão do
+LINQ: o primeiro resultado inválido interrompe a consulta e é devolvido. `Ensuring<T>` (a cadeia ainda em construção)
+MUST NOT suportar query syntax.
+
+#### Scenario: Dependência em sequência
+- **GIVEN** `from c in Cpf.Create(a) from e in Email.Create(b) select new Cliente(c, e)` com o CPF inválido
+- **WHEN** a consulta é avaliada
+- **THEN** o resultado é inválido só com os erros do CPF, e `Email.Create` não é chamado
+
+### Requirement: Fora do escopo dos resultados
+O `EnsureResult<T>` MUST NOT oferecer `Map`, `Bind` ou outras operações de biblioteca de Result, e a API MUST NOT ter
+terminais ou regras assíncronas na v1.
+
+#### Scenario: Sem terminais assíncronos
+- **WHEN** os tipos públicos da biblioteca são inspecionados (reflexão)
+- **THEN** nenhum método público devolve `Task`, `Task<T>`, `ValueTask` ou `ValueTask<T>` nem recebe um delegate que os devolva
