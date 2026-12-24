@@ -1,6 +1,6 @@
 # Design
 
-> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D22 decididos.
+> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D23 decididos.
 
 ## Context
 
@@ -480,6 +480,23 @@ null chega como null, e a expressão de coleção continua escolhendo o span.
 - **Nomes**: o registro global se chama `MessageCatalog` (antes `EnsureMessages`, que diferia por uma letra do tipo
   `EnsureMessage`).
 - **25**: só documentação: o `Sensitive` não alcança o texto de exceções do código do dev (`int.Parse("segredo")`).
+
+### D23. Teste de mutação ao fim de cada seção
+
+**Decisão (2026-12-24)**: o Stryker.NET roda numa task "(sem teste)" ao fim de cada seção com código. Os sobreviventes
+relevantes ganham testes; os ignorados ficam listados com o motivo. Não há nota mínima, porque alguns mutantes não mudam
+o comportamento. Se um teste novo revelar um defeito no código, a correção passa por um ciclo próprio, com uma task nova.
+
+Verificado com o Stryker.NET 5.2 no protótipo do D15 (.NET 10, warnings como erro): cerca de 28 s para 105 mutantes, sem
+quebrar um teste de zero alocação. Entre os sobreviventes, `Length <= max` → `Length < max`, que nenhum cenário cobria
+(ver `ensure-rules`, Requirement: Limites de tamanho inclusivos).
+
+Limite: não cobre bem o que é verificado na compilação (nullability, `Step.*`, `[Obsolete]`); isso fica com os testes de
+compilação com Roslyn.
+
+**Alternativas descartadas**
+- Dentro de cada ciclo: os testes já estão congelados quando o código existe, e cada sobrevivente exigiria `descongelar`.
+- Só no fim da v1: os problemas se acumulam.
 
 ## Risks / Trade-offs
 

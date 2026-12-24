@@ -7,7 +7,7 @@
 **Atualizado em**: 2026-12-24
 
 ## Estado
-- Specs, design (D1–D22) e tasks escritos; `openspec validate add-core-ensure-api --strict` passa.
+- Specs, design (D1–D23) e tasks escritos; `openspec validate add-core-ensure-api --strict` passa.
 - Nenhuma task implementada.
 - Ambiente pronto: ciclo com fase REFATORAR, regras de código, validador independente (agente só leitura, Sonnet),
   commit por task, uma task por sessão, leitura por índice e arquivos do ciclo protegidos por estado.

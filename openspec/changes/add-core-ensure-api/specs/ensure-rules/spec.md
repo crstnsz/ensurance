@@ -266,6 +266,19 @@ O catálogo SHALL incluir `Empty()`, `NotEmpty()`, `WhiteSpace()`, `NotWhiteSpac
 - **WHEN** a validação roda
 - **THEN** existe o erro `Ensure.LengthInRange`
 
+### Requirement: Limites de tamanho inclusivos
+`MinLength(min)` e `MaxLength(max)` MUST aceitar um texto com o tamanho exatamente igual ao limite.
+
+#### Scenario: MaxLength no limite
+- **GIVEN** `codigo = "abc"` e `x.MaxLength(3)`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+#### Scenario: MinLength no limite
+- **GIVEN** `codigo = "abc"` e `x.MinLength(3)`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
 ### Requirement: Regras de string: prefixo, sufixo e conteúdo
 O catálogo SHALL incluir `StartsWith(s)`, `DoesNotStartWith(s)`, `EndsWith(s)`, `DoesNotEndWith(s)`, `Contains(s)` e
 `DoesNotContain(s)` (substring), ordinais por padrão, com sobrecarga de `StringComparison`.
