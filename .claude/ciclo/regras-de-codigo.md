@@ -1,6 +1,6 @@
 # Regras de código
 
-> **Rascunho (2026-12-23), aguardando revisão do usuário.** Só o usuário altera este arquivo.
+> **Verificadod.** Só o usuário altera este arquivo.
 > Lidas na etapa 1 da skill `ciclo` e aplicadas na fase REFATORAR a todo código de produção que a tarefa criou ou
 > alterou. As regras não têm exceções: se uma regra atrapalha um caso real, a regra muda (pelo usuário), o código não
 > a contorna. Conflito com o design ou com uma spec: parar e levar ao usuário.
@@ -19,7 +19,9 @@ tem só duas saídas e não é aninhado; com três saídas ou mais, `switch` de 
 
 ```csharp
 // sim
-internal static bool Skips<T>(T? value, bool cancelled) => cancelled || value is null;
+internal static bool Skips<T>(T? value, bool cancelled)
+    => cancelled
+    || value is null;
 
 internal static string Describe(Scope scope) => scope switch
 {
@@ -145,7 +147,7 @@ o design pede.
 ternário, `&&`, `||`, `??`, `?.` e `case` soma 1; um `switch` de expressão inteiro conta 1, qualquer que seja o número
 de braços (medido no SDK 10.0.400).
 *Por quê:* método com muitos caminhos é difícil de testar por inteiro. O `switch` de expressão fica fora da conta
-porque é legível mesmo longo (decidido pelo usuário em 2026-12-23; revisar se algum ficar ruim).
+porque é legível mesmo longo (decidido pelo usuário em 2026-12-23; revisar se algum dia ficar ruim).
 
 ## Testes
 
