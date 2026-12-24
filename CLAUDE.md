@@ -3,8 +3,8 @@
 Biblioteca de guard/validação para .NET 10. Escreva código, specs e mensagens em pt-BR; identificadores em inglês.
 
 # Onde retomar
-- Comece cada sessão pela seção "Próximos passos (onde paramos)" do `proposal.md` da change ativa e pelo `git log`.
-- Ao encerrar uma sessão com trabalho pela metade, atualize essa seção.
+- Comece cada sessão pelo `onde-paramos.md` da change ativa (`openspec/changes/<change>/`) e pelo `git log`.
+- Ao encerrar uma sessão com trabalho pela metade, atualize esse arquivo (curto; o histórico fica no `proposal.md`).
 
 # Fluxo
 - Requisitos vivem no OpenSpec (`openspec/changes/<change>/`): proposal, design, specs e tasks.

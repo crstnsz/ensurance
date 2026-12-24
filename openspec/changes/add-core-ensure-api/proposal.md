@@ -264,7 +264,10 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
     - `NoPath` → `Name`: o `Name` copia o `Path` **depois** do `NoPath`, então os dois ficam vazios; só um `o.Name(...)`
       explícito aparece.
 
-## Próximos passos (onde paramos)
+## Próximos passos (histórico)
+
+> O ponto de retomada atual fica em **`onde-paramos.md`**. Esta seção é só o histórico.
+
 - ~~Analisar o Shamoradi.Ensuring~~ **Feito**: o usuário concluiu que a Ensurance é mais flexível e agrega todos os erros,
   então seguimos com o projeto próprio.
 - ~~Pacotes da v1~~ **Decidido**: só o núcleo.
