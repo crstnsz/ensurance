@@ -24,11 +24,19 @@ registre isso como dúvida.
 
 ## O que ler, nesta ordem
 
+Leia só o que a tarefa precisa, nunca as specs nem o `design.md` inteiros:
+
 1. A linha da tarefa em `openspec/changes/<change>/tasks.md`.
-2. Os cenários das specs (`openspec/changes/<change>/specs/*/spec.md`) que a tarefa cita.
-3. O `openspec/changes/<change>/design.md`, nas decisões que tocam a tarefa.
-4. As regras em `.claude/ciclo/regras-de-codigo.md`.
-5. Os arquivos do escopo, inteiros.
+2. O índice: com `Grep`, os títulos `^### Requirement:` em `openspec/changes/<change>/specs/*/spec.md` e `^### D[0-9]`
+   em `openspec/changes/<change>/design.md`.
+3. Inteiros, os Requirements citados pela tarefa (do título até o próximo `### `). Um cenário citado: leia o
+   Requirement que o contém. As decisões de design citadas (`Dn`).
+4. Pelo índice, os outros Requirements e decisões cujo título indica que tocam a tarefa, em especial os que valem para
+   muitas tarefas sem serem citados (ex.: "Todo passo ignora null", "Ordem dos erros", "Gravidade e interrupção",
+   "Código do usuário sempre sobe", "Zero alocação no caminho válido"). Um Requirement relevante que a tarefa deveria
+   ter citado e não citou é uma dúvida no parecer.
+5. As regras em `.claude/ciclo/regras-de-codigo.md`, inteiras.
+6. Os arquivos do escopo, inteiros.
 
 ## Momento TESTES (antes de congelar)
 

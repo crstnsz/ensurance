@@ -18,9 +18,18 @@ VERDE e no REFATORAR os testes ficam congelados por hash. Não tente contornar (
 ## 1. Entender a tarefa
 - **Árvore limpa**: `git status --short` precisa estar vazio (a tarefa anterior terminou com commit). Se não estiver,
   pare e mostre ao usuário o que está pendente.
-- Leia a tarefa no `openspec/changes/<change>/tasks.md`, o `design.md` e os cenários das specs (`specs/*/spec.md`)
-  que ela cobre. Os cenários `WHEN/THEN` são a fonte dos testes.
-- Leia as regras de código em `.claude/ciclo/regras-de-codigo.md`: valem para o código de produção e para os testes.
+- **Leia só o que a tarefa precisa** (revelação progressiva; nunca as specs nem o `design.md` inteiros):
+  1. A linha da tarefa em `openspec/changes/<change>/tasks.md`.
+  2. O índice: `grep -n "^### Requirement:" openspec/changes/<change>/specs/*/spec.md` e
+     `grep -n "^### D[0-9]" openspec/changes/<change>/design.md`.
+  3. Inteiros, os Requirements citados pela tarefa (do título até o próximo `### `). Um cenário citado: leia o
+     Requirement que o contém. As decisões de design citadas (`Dn`).
+  4. Pelo índice, os outros Requirements e decisões cujo título indica que tocam a tarefa, em especial os que valem
+     para muitas tarefas sem serem citados (ex.: "Todo passo ignora null", "Ordem dos erros", "Gravidade e
+     interrupção", "Código do usuário sempre sobe", "Zero alocação no caminho válido").
+  Os cenários `WHEN/THEN` são a fonte dos testes.
+- Leia as regras de código em `.claude/ciclo/regras-de-codigo.md` (inteiras): valem para o código de produção e para
+  os testes.
 - Se a tarefa não for testável (documentação, configuração), pare e diga ao usuário: só ele pode rodar
   `concluir-sem-teste`.
 
