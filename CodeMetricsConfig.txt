@@ -1,0 +1,2 @@
+# Complexidade ciclomática máxima por método (regra R20).
+CA1502: 9

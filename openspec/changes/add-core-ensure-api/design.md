@@ -244,6 +244,14 @@ sem aninhamento (`TRest` começa no 8º). Para mais, combina-se resultados já c
 | `IMessageSource` | interface | fonte de mensagens |
 | `MessageCatalog` | `static class` | `AddJson` |
 
+**Classes de extensão** (decidido em 2026-12-24, parecer `1.1-codigo-1`): o C# exige uma classe estática pública para
+métodos de extensão, então também são públicas, por categoria:
+- as da entrada e da saída da cadeia (`EnsureExtensions`: `Ensure`, `ToResult`...), mais de uma quando as assinaturas
+  colidem (D3);
+- uma por família de regras (`NullRules`, `StringRules`..., regra R1).
+
+Uma família nova não exige mudar esta lista. Essas classes só contêm métodos de extensão.
+
 **Último passo (`L`)**, verificado no .NET 10:
 
 | Último passo | Marcador | Modificadores permitidos |

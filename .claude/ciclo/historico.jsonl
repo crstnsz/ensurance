@@ -1,0 +1,4 @@
+{"quando": "2026-12-24T15:02:16", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "1.1"}
+{"quando": "2026-12-24T15:03:34", "evento": "congelar", "tarefa": "1.1", "arquivos": 3}
+{"quando": "2026-12-24T15:04:25", "evento": "refatorar", "tarefa": "1.1"}
+{"quando": "2026-12-24T15:13:36", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "1.1"}
