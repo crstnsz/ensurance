@@ -47,31 +47,63 @@ plural).
 - **THEN** a mensagem não contém `"123"`
 
 ### Requirement: WithMessage
-`.WithMessage(...)` SHALL substituir a mensagem da regra imediatamente anterior. Com `string`, o texto MUST ser usado
-literalmente (apenas com os placeholders resolvidos), sem tradução. Com `LocalizedMessage`, o texto MUST ser buscado pela
-chave (ver Requirement: LocalizedMessage). Regras críticas por natureza (`NotNull`) MUST aceitar `WithMessage`; só a
-gravidade delas é fixa.
+`.WithMessage(...)` SHALL substituir a mensagem da regra imediatamente anterior e SHALL receber uma `EnsureMessage`
+(ver Requirement: Tipos de mensagem). Um `WithMessage` depois de um `Must` MUST substituir a mensagem do `Must`, sem
+caso especial.
 
 #### Scenario: Aplica-se só à regra anterior
 - **GIVEN** `x.MinLength(3).MaxLength(5).WithMessage("longo demais")` com `"a"`
 - **WHEN** a validação roda
 - **THEN** o erro `Ensure.MinLength` tem a mensagem padrão
 
+### Requirement: WithMessage com texto
+A sobrecarga `.WithMessage(string)` SHALL existir como atalho, por legibilidade, e MUST equivaler a uma
+`LiteralMessage`: o texto é usado literalmente (apenas com os placeholders resolvidos), sem tradução.
+
 #### Scenario: Texto literal não é traduzido
 - **GIVEN** `CurrentUICulture = en-US` e `x.Filled().WithMessage("Informe o nome")`
 - **WHEN** a regra falha
 - **THEN** a mensagem é `"Informe o nome"`
+
+### Requirement: WithMessage em regras críticas por natureza
+Regras críticas por natureza (`NotNull`) MUST aceitar `WithMessage`; só a gravidade delas é fixa.
 
 #### Scenario: Mensagem própria no NotNull
 - **GIVEN** `x.NotNull().WithMessage("Cliente obrigatório")` com null
 - **WHEN** a regra falha
 - **THEN** a mensagem é `"Cliente obrigatório"` e o erro continua crítico
 
+### Requirement: Tipos de mensagem
+As mensagens personalizadas SHALL ser representadas pelo tipo base público e **aberto** `EnsureMessage`, que devolve o
+template da mensagem para uma cultura. A biblioteca SHALL trazer `LiteralMessage(texto)`, cujo template é o próprio
+texto, sem tradução, e `LocalizedMessage(Key, Source = null)`, que busca o texto pela chave (ver Requirement:
+LocalizedMessage).
+
+#### Scenario: Literal não é traduzido
+- **GIVEN** `CurrentUICulture = en-US` e `x.Filled().WithMessage(new LiteralMessage("Informe o nome"))`
+- **WHEN** a regra falha
+- **THEN** a mensagem é `"Informe o nome"`
+
+### Requirement: Mensagem própria do dev
+O dev MAY criar a sua própria implementação de `EnsureMessage` (por exemplo, para traduzir de outra fonte). O template
+devolvido MUST passar pela mesma resolução de placeholders. Ela é código do usuário: uma exceção lançada nela MUST
+subir. Um template null MUST resultar em `InvalidOperationException`, que sobe.
+
+#### Scenario: Implementação própria
+- **GIVEN** uma classe do dev derivada de `EnsureMessage` que devolve `"{Name}: inválido"` para qualquer cultura
+- **WHEN** `nome.Ensure(o => o.Name("nome"))` falha em `.Filled().WithMessage(new MinhaMensagem())`
+- **THEN** a mensagem é `"nome: inválido"`
+
+#### Scenario: Exceção na implementação própria
+- **GIVEN** uma implementação de `EnsureMessage` que lança `InvalidOperationException`
+- **WHEN** a regra falha e a mensagem é produzida
+- **THEN** a exceção sobe para quem chamou e não vira erro de validação
+
 ### Requirement: Placeholders
 As mensagens (padrão, literais e localizadas) SHALL aceitar os placeholders `{Name}`, `{Path}`, `{Value}` e os
 argumentos da regra (`{Min}`, `{Max}`...). A sintaxe MUST ser a do `string.Format`, inclusive o formato após `:`
-(`{Max:N2}`, `{Date:d}`); `{{` e `}}` MUST produzir chaves literais. Números e datas MUST ser formatados com a mesma cultura
-da mensagem.
+(`{Max:N2}`, `{Date:d}`); `{{` e `}}` MUST produzir chaves literais. Números e datas MUST ser formatados com a mesma
+cultura da mensagem.
 
 #### Scenario: Argumento formatado
 - **GIVEN** `CurrentUICulture = pt-BR` e `x.Max(1500.5m).WithMessage("{Name} deve ser no máximo {Max:N2}")` sobre `preco`
@@ -87,6 +119,52 @@ da mensagem.
 - **GIVEN** `.WithMessage("{{Name}} = {Name}")` sobre `nome`
 - **WHEN** a regra falha
 - **THEN** a mensagem é `"{Name} = nome"`
+
+### Requirement: Placeholders Name e Path
+O `{Name}` MUST resolver somente para o campo `Name` do erro, sem regra própria de fallback (é o campo que copia o
+`Path` quando não há `o.Name(...)`; ver `ensure-pipeline`, Requirement: Nome do ramo). O `{Path}` MUST resolver para o
+campo `Path` do erro. Um placeholder vazio MUST ser substituído por texto vazio, sem nenhum outro ajuste na mensagem
+(nem nas padrão).
+
+#### Scenario: Name e Path com nome informado
+- **GIVEN** `.Member(x => x.Cep, c => c.Filled().WithMessage("{Name} ({Path}) inválido"), o => o.Name("CEP"))` sob `input`, com `""`
+- **WHEN** a regra falha
+- **THEN** a mensagem é `"CEP (input.Cep) inválido"`
+
+#### Scenario: Nome vazio por NoPath
+- **GIVEN** `CurrentUICulture = pt-BR`, `EnsureMessages.AddJson("pt-BR", """{ "Ensure.NotNull": "{Name} é obrigatório" }""")` e `.Member(x => x.Cep, c => c.NotNull(), o => o.NoPath(Scope.Branch))` com `Cep = null`
+- **WHEN** a regra falha
+- **THEN** a mensagem é `" é obrigatório"`, sem ajuste (para evitar, informe `o.Name(...)` junto com o `NoPath`)
+
+### Requirement: Formatação tolerante a templates malformados
+A formatação MUST NOT lançar exceção por causa do template: um placeholder desconhecido (`{Foo}`) e uma chave solta
+(`{` ou `}` sem par) MUST ficar literais na saída, e um formato inválido para o valor (`{Max:XYZ}`) MUST cair para a
+formatação sem formato.
+
+#### Scenario: Placeholder desconhecido
+- **GIVEN** `x.Filled().WithMessage("{Name} {Foo} inválido")` sobre `nome`
+- **WHEN** a regra falha
+- **THEN** a mensagem é `"nome {Foo} inválido"`, sem exceção
+
+#### Scenario: Chave solta
+- **GIVEN** `x.Filled().WithMessage("use { ou } no {Name}")` sobre `nome`
+- **WHEN** a regra falha
+- **THEN** a mensagem é `"use { ou } no nome"`, sem exceção
+
+#### Scenario: Formato inválido
+- **GIVEN** `CurrentUICulture = en-US` e `x.Max(10m).WithMessage("máx. {Max:XYZ}")`
+- **WHEN** a regra falha
+- **THEN** a mensagem é `"máx. 10"`, sem exceção
+
+### Requirement: Formatação dos valores
+Um `{Value}` (ou argumento) que implementa `IFormattable` MUST ser formatado com `ToString(formato, cultura)`; os demais,
+com `ToString()`. Uma exceção lançada pelo `ToString()` de um tipo do usuário MUST subir (regra geral do código do
+usuário).
+
+#### Scenario: ToString do usuário lança
+- **GIVEN** um tipo do usuário cujo `ToString()` lança `InvalidOperationException`, usado em `{Value}` numa mensagem
+- **WHEN** a regra falha e a mensagem é produzida
+- **THEN** a `InvalidOperationException` sobe para quem chamou
 
 ### Requirement: Mascaramento de dados sensíveis
 Num ramo marcado com `o.Sensitive(...)`, o placeholder `{Value}` MUST ser substituído por `***` em todas as mensagens,
@@ -133,20 +211,36 @@ chave por chave, nesta ordem: cultura exata → culturas pai (.NET) → cultura 
 
 ### Requirement: Tabelas do usuário
 `EnsureMessages.AddJson(cultura, json)` SHALL registrar uma tabela no registro global. Registrar uma cultura já existente
-MUST mesclar chave por chave, e a chave do usuário MUST prevalecer. O registro MUST ser imutável por dentro: cada
-`AddJson` monta uma nova versão e troca a referência atomicamente, e as leituras MUST NOT usar lock.
+MUST mesclar chave por chave, e a chave do usuário MUST prevalecer.
 
 #### Scenario: Sobrescrever uma mensagem padrão
-- **GIVEN** `EnsureMessages.AddJson("pt-BR", """{ "Ensure.NotNull": "{Name} é obrigatório" }""")`
-- **WHEN** `cliente.Ensure().That(c => c.NotNull())` falha em pt-BR
-- **THEN** a mensagem é `"cliente é obrigatório"`
+- **GIVEN** `EnsureMessages.AddJson("pt-BR", """{ "Ensure.NotNull": "{Name} não pode faltar" }""")`
+- **WHEN** `cliente.Ensure(o => o.Name("Cliente")).That(c => c.NotNull())` falha em pt-BR
+- **THEN** a mensagem é `"Cliente não pode faltar"`
+- **AND** sem `o.Name(...)`, a mensagem é `"cliente não pode faltar"` (o nome é o caminho)
 - **AND** as demais mensagens padrão pt-BR continuam disponíveis
+
+### Requirement: Registro imutável
+O registro global MUST ser imutável por dentro: cada `AddJson` monta uma nova versão e troca a referência
+atomicamente, e as leituras MUST NOT usar lock.
 
 #### Scenario: Leitura concorrente
 - **GIVEN** validações rodando em várias threads
 - **WHEN** um `AddJson` acontece ao mesmo tempo
 - **THEN** cada mensagem é resolvida inteira com a versão antiga ou com a nova, nunca com uma tabela parcial
 - **AND** mensagens diferentes da mesma validação podem vir de versões diferentes
+
+### Requirement: Validação do JSON das tabelas
+O JSON do `AddJson` MUST ser um objeto plano de chave → texto. Um JSON inválido, ou um valor que não é texto, MUST
+fazer o próprio `AddJson` lançar uma exceção, e o registro MUST ficar inalterado (nada da tabela inválida é aplicado).
+
+#### Scenario: JSON inválido
+- **WHEN** o dev chama `EnsureMessages.AddJson("pt-BR", "{ inválido")`
+- **THEN** o `AddJson` lança uma exceção, e as mensagens pt-BR continuam as de antes
+
+#### Scenario: Valor que não é texto
+- **WHEN** o dev chama `EnsureMessages.AddJson("pt-BR", """{ "a.b": "ok", "c.d": 42 }""")`
+- **THEN** o `AddJson` lança uma exceção, e nem a chave `a.b` é registrada
 
 ### Requirement: LocalizedMessage
 `LocalizedMessage(Key, Source = null)` SHALL representar uma mensagem traduzível. Sem `Source`, a chave MUST ser buscada no
@@ -174,5 +268,5 @@ template devolvido MUST passar pela mesma resolução de placeholders das mensag
 
 #### Scenario: Fonte personalizada
 - **GIVEN** uma `IMessageSource` que devolve `"{Name}: máx. {Max}"` para `cliente.nome.longo`
-- **WHEN** `nome` falha em `.MaxLength(100).WithMessage(new LocalizedMessage("cliente.nome.longo", fonte))`
+- **WHEN** `nome.Ensure(o => o.Name("nome"))` falha em `.MaxLength(100).WithMessage(new LocalizedMessage("cliente.nome.longo", fonte))`
 - **THEN** a mensagem é `"nome: máx. 100"`

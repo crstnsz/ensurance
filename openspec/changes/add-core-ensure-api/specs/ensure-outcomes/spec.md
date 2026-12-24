@@ -12,6 +12,15 @@ dos erros para APIs (`ToDictionary`) e a integração com LINQ.
 `GetOrThrow()` SHALL devolver o valor validado (já transformado pelos `Modify`) quando não há erros. Havendo erros, MUST
 lançar `EnsureException`, derivada de `ArgumentException`, com **todos** os erros acumulados em `.Errors`.
 
+A `Message` da `EnsureException` MUST ter uma linha `Path: mensagem` por erro, na ordem dos erros, e o `ParamName` MUST
+ser o `Path` do primeiro erro.
+
+#### Scenario: Mensagem da exceção com vários erros
+- **GIVEN** `{ Id = -1, Nome = "" }` validado com `Member(Id, Positive)` e `Member(Nome, Filled)` sob `input`
+- **WHEN** `GetOrThrow()` lança a `EnsureException`
+- **THEN** a `Message` tem uma linha começando com `"input.Id: "` e outra com `"input.Nome: "`, nessa ordem
+- **AND** o `ParamName` é `"input.Id"`
+
 #### Scenario: Valor válido
 - **GIVEN** `nome = " Ana "` e `nome.Ensure().That(n => n.Filled()).Modify(n => n.Trim()).GetOrThrow()`
 - **WHEN** a chamada termina
@@ -34,7 +43,21 @@ Uma exceção lançada dentro da própria fábrica MUST subir (regra geral do c�
 
 ### Requirement: ToResult e o tipo de resultado
 `ToResult()` SHALL devolver um `EnsureResult<T>`, que MUST ser `Valid<T>` ou `Invalid<T>`. Nenhum outro subtipo MUST
-poder existir fora da biblioteca (construtor da base `private protected`).
+poder existir fora da biblioteca (construtor da base `private protected`). Um `Invalid<T>` MUST ter sempre pelo menos um
+erro. Na v1, `Valid<T>` e `Invalid<T>` MUST ser criados somente pela biblioteca (construtores não públicos); `EnsureError`
+MUST ter construtor público, para testes e adaptadores.
+
+#### Scenario: Invalid nunca vazio
+- **WHEN** qualquer validação produz um `Invalid<T>`
+- **THEN** `Errors` tem pelo menos um item
+
+#### Scenario: Erro criado à mão
+- **WHEN** o dev escreve `new EnsureError(name: "x", path: "x", message: "m", code: "C", isCritical: false)`
+- **THEN** o código compila
+
+#### Scenario: Invalid não é criado fora da biblioteca
+- **WHEN** o dev escreve `new Invalid<int>(...)`
+- **THEN** o código não compila
 
 #### Scenario: Resultado válido
 - **GIVEN** `idade = 30` e `idade.Ensure().That(i => i.InRange(0, 150)).ToResult()`
@@ -84,8 +107,13 @@ opções MUST ser o último parâmetro e opcional. Uma sobrecarga MUST aceitar u
 - **WHEN** a chamada termina
 - **THEN** a `EnsureException` tem três erros, com `Path` `"nome"`, `"idade"` e `"email"`
 
+#### Scenario: Cada cadeia com a sua cultura
+- **GIVEN** `CurrentUICulture = pt-BR`, `nome.Ensure().That(x => x.Filled()).Combine(email.Ensure(o => o.Culture("en-US")).That(x => x.Email()))` com os dois inválidos
+- **WHEN** os erros são obtidos
+- **THEN** a mensagem de `nome` está em português e a de `email` em inglês
+
 #### Scenario: Combine com cadeia inteira
-- **GIVEN** `.Combine(idade.Ensure().That(x => x.NotNull()).Modify(x => x.GetValueOrDefault()))` com `int? idade = 30`
+- **GIVEN** `.Combine(idade.Ensure().That(x => x.NotNull()).Modify(x => x * 2))` com `int? idade = 15`
 - **WHEN** a cadeia é válida
 - **THEN** o valor correspondente na tupla é o `int` 30
 
@@ -103,13 +131,25 @@ MUST ser uma tupla com os valores na ordem em que foram combinados.
 
 ### Requirement: Combine estático
 `EnsureResult.Combine(r1, r2, ...)` SHALL juntar `EnsureResult` já prontos num único resultado: válido com a tupla dos
-valores se todos forem válidos; senão, inválido com os erros de **todos** os inválidos. O número máximo de valores
-combinados (no fluente e no estático) é definido no design.
+valores se todos forem válidos; senão, inválido com os erros de **todos** os inválidos.
 
 #### Scenario: Value objects
 - **GIVEN** `Cpf.Create("x")` e `Email.Create("y")`, ambos inválidos
 - **WHEN** `EnsureResult.Combine(Cpf.Create("x"), Email.Create("y"))` é obtido
 - **THEN** o resultado é inválido com os erros dos dois
+
+### Requirement: Limite do Combine
+O `Combine` (fluente e estático) SHALL aceitar no máximo **7 valores** numa mesma combinação, o tamanho de uma tupla sem
+aninhamento. Um 8º valor MUST NOT compilar. Para mais valores, o dev combina resultados já combinados ou valida um
+objeto com `Member`.
+
+#### Scenario: Sete valores
+- **WHEN** o dev encadeia um valor inicial e mais seis `Combine` e chama `GetOrThrow()`
+- **THEN** o código compila e devolve uma tupla de 7 elementos
+
+#### Scenario: Oitavo valor
+- **WHEN** o dev acrescenta um sétimo `Combine` (8º valor) à mesma cadeia
+- **THEN** o código não compila
 
 ### Requirement: ToDictionary
 Uma lista de erros SHALL ter `ToDictionary()`, que devolve `IDictionary<string, string[]>` agrupando as mensagens por

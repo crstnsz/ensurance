@@ -42,8 +42,10 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
     um erro **normal** e troca o valor por `string.Empty` para o resto da cadeia (o tipo vira não anulável); para parar
     no null, usa-se `NotNull`: regras, `Member`, `Each`, `When` e `Must` não executam sobre um valor
     atual null (um seletor nunca roda sobre um pai null). Quem quer exigir o valor usa `NotNull()`. Campo sem `NotNull` é opcional: só é validado se vier preenchido;
-  - o `NotNull` fica **dentro** do `That`. O tipo não-nulo é inferido pelo retorno do lambda
-    (`Rules<string?>` → `NotNull()` → `Rules<string>`, então `That` devolve `Ensuring<string>`);
+  - o `NotNull` fica **dentro** do `That`. O tipo não-nulo é inferido pelo retorno do lambda, por um **marcador de
+    nullability** (design D3): `Rules<string, MaybeNull, …>` → `NotNull()` → `Rules<string, NotNull, …>`, então `That`
+    devolve uma cadeia de `string`. Vale também para `int?` → `int`, sem `Modify`. Para tipos de referência, a entrada
+    é sempre tratada como "pode ser null": sem `NotNull`/`Filled`, a saída é anulável (`string` → `string?`);
   - dentro de `Member`, `e.NotNull()` também torna o filho não-nulo para as regras seguintes, sem precisar de um `Required`.
 - Estágios fora do lambda: `Modify` é o único passo que fica fora do `That`, porque troca o valor.
   Depois de um `Modify` pode vir outro `That`, que continua validando e **acumula** os erros com os anteriores.
@@ -52,9 +54,17 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
   - **Erro normal**: é registrado e a validação continua, então os erros acumulam.
   - Regras **críticas por natureza** (ex.: `NotNull`) são fixas como críticas e não podem ser rebaixadas.
   - As demais são normais por padrão e podem virar críticas na chamada (`.Critical()`).
+  - **Cada `That` é um ramo** (item 6 da revisão, decidido em 2026-12-23): um crítico de regra cancela o resto daquele
+    `That` e os `Modify` até o próximo `That`, que começa normalmente; um `Modify` cancelado encerra a cadeia (não há
+    valor transformado). `o.Critical()` no `Ensure` cancela a cadeia inteira no primeiro erro.
 - Mensagens:
-  - personalizáveis por regra na chamada (`.WithMessage("...")`, aplicado à regra anterior);
+  - personalizáveis por regra na chamada (`.WithMessage(...)`, aplicado à regra anterior), com uma `EnsureMessage`:
+    `LiteralMessage`, `LocalizedMessage` ou uma implementação própria do dev;
   - placeholders `{Name}`, `{Path}`, `{Value}` e argumentos da regra (`{Max}`, `{Min}`);
+  - `{Name}` lê só o campo `Name` do erro, sem fallback próprio. Como o campo copia o `Path` quando não há
+    `o.Name(...)`, a mensagem pode sair `"input.Entrega.Cep é obrigatório"` (custo aceito, ver atrito A). Placeholder vazio vira texto vazio, sem nenhum ajuste: com `NoPath` sem `Name`, a
+    mensagem padrão sai `" é obrigatório"`; quem usa `NoPath` informa `o.Name(...)` (item 3 da revisão, decidido em
+    2026-12-23);
   - cada erro carrega também um **código estável** (ex.: `"Ensure.MaxLength"`), independente da mensagem;
   - regras críticas por natureza também aceitam mensagem personalizada (só a gravidade delas é fixa).
 - **Regra geral: o código do usuário sempre sobe.** Uma exceção lançada em qualquer delegate fornecido pelo usuário
@@ -117,7 +127,7 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
   `Ensurance.LanguageExt`). A API continua `valor.Ensure()`, e os códigos continuam com o prefixo `Ensure.`.
   O tipo devolvido por `.Ensure()` se chama **`Ensuring<T>`**, para não coincidir com o namespace `Ensurance`. Confirmar a
   disponibilidade do ID no nuget.org e reservar o prefixo `Ensurance.*` antes de publicar.
-- Projeto novo: biblioteca NuGet do núcleo, sem dependências externas, com `net8.0` como TFM e `Directory.Build.props`
+- Projeto novo: biblioteca NuGet do núcleo, sem dependências externas, com `net10.0` como TFM e `Directory.Build.props`
   centralizando o TFM e as configurações comuns.
 - Pacotes satélite possíveis, **fora da v1** (o núcleo não depende de nenhum):
   - `Ensurance.AspNetCore`: conversão para `ValidationProblem`;
@@ -127,8 +137,9 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
 ## Open Questions
 
 1. ~~Nullability~~ **Decidido**: `NotNull` dentro do lambda, as regras ignoram null, e o tipo vem do retorno do lambda.
-   Tipos-valor (`int?` → `int`): resolvidos com `Modify` explícito depois do `NotNull`
-   (`.That(x => x.NotNull()).Modify(x => x.GetValueOrDefault()).That(x => x.Positive())`). Um atalho fica para depois.
+   Tipos-valor (`int?` → `int`): ~~resolvidos com `Modify` explícito depois do `NotNull`~~ **revisado (2026-12-23,
+   design D3)**: o marcador de nullability faz o `NotNull()` devolver `int` direto
+   (`.That(x => x.NotNull().Positive())`), sem `Modify`.
 2. ~~Verbosidade~~ **Decidido (2026-12-07)**: **sem atalho na v1**; a forma é sempre `.Ensure().That(...)`.
    Descartada a sobrecarga `Ensure(regras)`, ambígua com o lambda de opções `Ensure(o => ...)`. Um `EnsureThat(...)`
    separado pode entrar no futuro se o uso pedir (só adiciona, não quebra nada).
@@ -140,19 +151,21 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
 4. ~~`When` após erro~~ **Decidido**: o `When` sempre roda; a biblioteca não cria proteção especial. O usuário resolve com
    os recursos que já existem: colocar o `When` dentro do ramo protegido por um `NotNull` crítico, ou usar `?.` no predicado.
    Uma exceção no predicado sobe (regra geral).
-5. **Path do `Must`**: o erro fica no objeto ou pode ser ligado a um campo (`.At(x => x.Fim)`)? (cenário 6)
+5. ~~Path do `Must`~~ **Decidido (2026-12-23)**: `.At(x => x.Fim)` logo depois do `Must` liga o erro ao campo
+   (`Path = "periodo.Fim"`); o seletor do `.At()` não é executado, só o texto dele é usado (cenário 6).
 6. ~~Vários argumentos~~ **Decidido** (v1, cenário 8):
    - sintaxe fluente: `nome.Ensure().That(...).Combine(idade, i => i.Min(18)).GetOrThrow()`. O nome de cada valor
      combinado vem de `[CallerArgumentExpression]`; cada valor é um ramo independente e os erros de todos são acumulados;
    - o `Combine` aceita o lambda de opções como último parâmetro (padrão do `Member`):
      `.Combine(senha, s => s.MinLength(8), o => o.Sensitive(Scope.Branch))`;
    - sobrecarga com a cadeia inteira, para quem precisa de `Modify` ou de vários `That`:
-     `.Combine(idade.Ensure().That(x => x.NotNull()).Modify(x => x.GetValueOrDefault()))`;
+     `.Combine(texto.Ensure().That(x => x.NotNull()).Modify(x => x.Trim()).That(x => x.Filled()))`;
    - depois de um `Combine` a cadeia **fecha**: só aceita outro `Combine`, `GetOrThrow()` ou `ToResult()`;
    - o **`EnsureResult.Combine(r1, r2, ...)` estático continua**, para juntar `EnsureResult` já prontos (ex.: factories
      de value objects);
    - **`Ensure.All` deixa de existir**;
-   - o limite de valores combinados (7 ou 8) fica para o design.
+   - ~~o limite de valores combinados (7 ou 8) fica para o design~~ **Decidido (2026-12-23)**: **7** (uma tupla sem
+     aninhamento); para mais, combina-se resultados já combinados ou valida-se um objeto com `Member`.
 7. ~~Regras assíncronas~~ **Decidido**: fora do escopo da v1 (regra de negócio, não guard; cenário 10). Sem `MustAsync`,
    sem terminais `Async`, nenhum `Task` na API. Validação no banco é feita depois, com o valor já garantido. Pode entrar
    numa v2 sem quebrar nada.
@@ -222,10 +235,12 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
     `Localization` e `LanguageExt` ficam para depois. O caso da API continua coberto: `errors.ToDictionary()` (no núcleo)
     devolve `IDictionary<string, string[]>`, que `Results.ValidationProblem(...)` aceita diretamente. Erros com `Name`
     vazio ficam na chave `""` (decidido).
-12. ~~Target framework~~ **Decidido**: .NET 8+ (`CallerArgumentExpression` e nullability nativos, sem polyfills).
-    .NET Framework fica para o futuro, por conversão, se surgir necessidade. TFM: só `net8.0` por enquanto, para
-    minimizar riscos (roda também em .NET 10+, onde será testado em projetos novos). O TFM e as configurações comuns
-    ficam centralizados num `Directory.Build.props`, para que a migração futura (ex.: `net10.0`) seja uma linha.
+12. ~~Target framework~~ **Decidido (revisado em 2026-12-23)**: TFM **`net10.0`**, a LTS atual (suporte até novembro de
+    2028). O `net8.0` decidido antes foi abandonado: o .NET 8 e o .NET 9 saíram de suporte em 10/11/2026, e não faz
+    sentido lançar uma biblioteca nova numa versão sem suporte. Generic math (`INumber<T>`), `RegexOptions.NonBacktracking`,
+    `CallerArgumentExpression` e nullability nativos, sem polyfills. .NET Framework fica para o futuro, por conversão, se
+    surgir necessidade. O TFM e as configurações comuns ficam centralizados num `Directory.Build.props`, para que a
+    migração futura (ex.: `net12.0`, a próxima LTS) seja uma linha.
 13. ~~LINQ fail-fast vs. Combine acumulativo~~ **Decidido**: o LINQ segue a semântica padrão (`SelectMany` para no
     primeiro inválido; serve para dependências em sequência). O `Combine` é o caminho para acumular. É uma alternativa
     para quem não usa LanguageExt; a diferença será documentada.
@@ -233,7 +248,8 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
     por último no `Member`. Escopo e desmarcação: ver 16.
 15. ~~Name e filhos~~ **Decidido**: o `Name` vale só para os erros do próprio ramo e **não** é herdado. Um filho sem `Name`
     mantém o caminho do código (`"input.Entrega.Cep"`); se o dev quiser um nome amigável para o filho, nomeia o filho.
-    Em aberto: no `Each` com `Name` o índice se perde (`"preco"`, `"preco"`); placeholder `{Index}` (`"itens[{Index}].preco"`)?
+    ~~Em aberto~~ **Decidido (2026-12-23)**: o `o.Name(...)` aceita `{Index}`, trocado pelo índice do `Each` mais
+    próximo (`"itens[{Index}].preco"` → `"itens[3].preco"`); fora de um `Each`, fica literal.
 
 16. ~~Herança de opções~~ **Decidido**:
     - a herança é explícita por opção, com um enum de escopo: `Scope.Branch` (só este ramo) e `Scope.Subtree` (ramo + filhos);
@@ -263,12 +279,16 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
 - ~~`ToDictionary` com `Name` vazio~~ **Decidido (2026-12-07)**: erros com `Name` vazio (`NoPath` sem `Name`) ficam na
   chave `""`.
 - **Onde paramos (2026-12-07)**: feita uma revisão crítica das quatro specs, registrada em **`review-2026-12-07.md`**
-  (27 itens). Retomar pelo "Plano combinado" no fim desse arquivo: ~~(1) correções mecânicas~~ (feito em 2026-12-23),
-  (2) decisões do usuário, (3) design e tasks.
-- Questões 5 (`.At()` no `Must`) e 15 (`{Index}` no `Name` do `Each`): podem esperar o design ou um protótipo.
+  (27 itens). Retomar pelo "Plano combinado" no fim desse arquivo: ~~(1) correções mecânicas~~ e ~~(2) decisões do
+  usuário~~ e ~~(3) design~~ (feitos em 2026-12-23; ver `design.md`, D1–D10). Falta: dividir os Requirements longos e
+  escrever as tasks.
+- ~~Questões 5 e 15~~ **Decididas (2026-12-23)**: `.At()` no `Must` e `{Index}` no `Name`.
 - Specs: `ensure-rules` ✔, `ensure-pipeline` ✔, `ensure-errors` ✔ e `ensure-outcomes` ✔ escritas, aguardando revisão
   do usuário (em `ensure-pipeline`, principalmente os cenários de escopo e de `NoPath`/`Name`).
-- Depois: design (tipos públicos, estrutura do projeto, questões 5 e 15) e tasks.
+- ~~Depois: design~~ (feito em 2026-12-23). Próximo: tasks.
+- **Onde paramos (2026-12-23)**: segunda revisão crítica, registrada em **`review-2026-12-23.md`** (25 itens + textos
+  desatualizados). Retomar pelo "Plano" no fim desse arquivo, começando pela Decisão 1 (valor ausente depois de um
+  crítico), antes de implementar as tasks.
 
 ## Cenários explorados
 
@@ -334,12 +354,13 @@ app.MapPost("/pedidos", (PedidoDto input) =>
 
 ### 6. Regra entre campos
 ```csharp
-periodo.Ensure().That(p => p
+periodo.Ensure(o => o.Name("Período")).That(p => p
     .NotNull()
     .Member(x => x.Inicio, i => i.NotDefault())
     .Member(x => x.Fim,    f => f.NotDefault())
-    .Must(x => x.Fim > x.Inicio).WithMessage("{Name}: fim deve ser após o início"))
-// Path = "periodo" (questão 5: .At(x => x.Fim) para ligar o erro ao campo)
+    .Must(x => x.Fim > x.Inicio, code: "Periodo.Ordem",
+          message: new LiteralMessage("{Name}: fim deve ser após o início")))
+// Path = "periodo"; com .At(x => x.Fim) depois do Must, Path = "periodo.Fim" (questão 5)
 // ATRITO D: placeholder {Name} vs {Path} na mensagem.
 ```
 
@@ -371,14 +392,14 @@ var (cpf, mail) = EnsureResult.Combine(
 
 ### 9. Regra personalizada
 ```csharp
-public static Rules<string> Cpf(this Rules<string> r) =>
+public static Rules<string, N, Step.Must> Cpf<N, L>(this Rules<string, N, L> r) =>   // design D3/D10
     r.Must(v => CpfValidator.IsValid(v),
            code: "Cpf",                                       // só identifica o erro
            message: new LocalizedMessage("empresa.cpf"));      // obrigatório: a mensagem vem da tabela do dev
 
 EnsureMessages.AddJson("pt-BR", """{ "empresa.cpf": "{Name} não é um CPF válido" }""");
 
-doc.Ensure().That(d => d.NotNull().Cpf())
+doc.Ensure(o => o.Name("CPF")).That(d => d.NotNull().Cpf())   // sem o.Name: "doc não é um CPF válido"
 ```
 
 ### 10. Regra assíncrona (fora do escopo)
@@ -389,10 +410,10 @@ doc.Ensure().That(d => d.NotNull().Cpf())
 ### 11. Tipo-valor anulável (`int?` → `int`)
 ```csharp
 int idade = idadeOpcional.Ensure()
-    .That(x => x.NotNull())               // crítico: se null, para aqui
-    .Modify(x => x.GetValueOrDefault())   // int? -> int
-    .That(x => x.InRange(0, 150))
+    .That(x => x.NotNull().InRange(0, 150))   // NotNull: int? -> int (marcador, design D3); crítico: se null, para aqui
     .GetOrThrow();
+
+string? apelido = entrada.Ensure().That(x => x.MaxLength(30)).GetOrThrow();  // referência sem NotNull: sai string?
 ```
 
 ### 12. Dados sensíveis
@@ -434,8 +455,11 @@ public class ClienteService(MessageFactory msg)
 - ~~C. Null no pai de um `Member`/`Each`~~ **Decidido**: todo passo ignora null, exceto o `NotNull` e o `Filled`.
 - ~~D. `{Name}` vs `{Path}`~~ **Decidido**: o `Path` também serve ao front, para localizar o campo. Desligá-lo por
   segurança (`o.NoPath(...)`) é responsabilidade do dev.
-- ~~E. Colisão de `Code`~~ (**decidido**): o `Must` **exige** uma `LocalizedMessage`. O dev coloca as
-  mensagens na tabela dele, e a biblioteca entrega o que ele indicar. As traduções da biblioteca nunca são usadas para
+- ~~E. Colisão de `Code`~~ (**decidido**): o `Must` **exige** uma mensagem explícita, do tipo `EnsureMessage`
+  (**revisado em 2026-12-23**, itens 2 e 20 da revisão): `new LiteralMessage("texto")` ou
+  `new LocalizedMessage("chave")`. O tipo explícito evita confundir texto com chave. O tipo base é **aberto**: o dev
+  pode implementar a própria tradução de outra fonte, sob a responsabilidade dele (é código do usuário, então uma
+  exceção nele sobe). A biblioteca entrega o que o dev indicar. As traduções da biblioteca nunca são usadas para
   especificidades do sistema do usuário: o `Code` só busca mensagem nas regras embutidas.
   Prefixo (**decidido**): os códigos e as chaves das regras embutidas usam o prefixo reservado **`Ensure.`**
   (`Ensure.NotNull`, `Ensure.MaxLength`). Uma chave do dev nunca coincide com uma embutida, e o front distingue a

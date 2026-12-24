@@ -1,0 +1,302 @@
+# Design
+
+> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D10 decididos.
+
+## Context
+
+Motivação e escopo: ver `proposal.md` (Why, What Changes). Requisitos: ver as specs `ensure-pipeline`, `ensure-errors`,
+`ensure-outcomes` e `ensure-rules`.
+
+Restrições que moldam o design:
+- TFM `net10.0` (proposal, Q12), núcleo sem dependências externas.
+- Nomes e caminhos vêm do texto do código, capturado pelo compilador (`[CallerArgumentExpression]`), sem `nameof` e
+  sem embelezamento.
+- Código do usuário sempre sobe: nenhum delegate do usuário é envolvido em `try/catch` pela biblioteca.
+
+## Goals / Non-Goals
+
+**Goals**
+- Definir como o texto capturado pelo compilador vira o `Path` dos erros.
+
+**Non-Goals**
+- Inferir nomes amigáveis: o `Name` amigável é sempre `o.Name(...)` (proposal, Nomes).
+
+## Decisions
+
+### D1. Path a partir do texto do código (item 8 da revisão)
+
+**Decisão (2026-12-23)**: o `Path` vem **sempre do texto do código**. Se o dev quiser outro nome, informa `o.Name(...)`,
+que só troca o `Name` (o `Path` continua sendo o do código). Sem `Expression<>`: o `Member` recebe um `Func<T, TM>` e um
+parâmetro `[CallerArgumentExpression]` com o texto do seletor.
+
+Comportamento verificado no .NET 10 (SDK 10.0.400):
+
+| Código                      | Texto capturado          |
+|-----------------------------|--------------------------|
+| `a.Ensure()`                | `a`                      |
+| `(a + 1).Ensure()`          | `a + 1` (o compilador já remove os parênteses externos) |
+| `x => x.Entrega?.Cep`       | `x => x.Entrega?.Cep`    |
+| `x => x!.Nome`              | `x => x!.Nome`           |
+| `(x) => x.Nome`             | `(x) => x.Nome`          |
+| `static x => x.Nome`        | `static x => x.Nome`     |
+| `(Foo x) => x.Nome`         | `(Foo x) => x.Nome`      |
+| `x =>   x .Nome`            | `x =>   x .Nome`         |
+
+Normalização do seletor, feita **só quando há erro** (o texto bruto é guardado; ver Risks):
+1. Remove o modificador `static` e a lista de parâmetros (`x`, `(x)`, `(Foo x)`) até o `=>`; o que sobra é o corpo.
+2. Remove os espaços em branco do corpo.
+3. Se o corpo começa com o parâmetro seguido de um acesso a membro (`.`, `?.`, `!.`), remove o parâmetro e o acesso.
+   Senão, usa o corpo inteiro (proposal: `x => Calcula(x)` → `Calcula(x)`).
+4. No restante do corpo, `?.` e `!.` viram `.` (`x => x.Entrega?.Cep` → `Entrega.Cep`).
+
+**Alternativas descartadas**
+- `Expression<Func<T, TM>>`: dá a árvore pronta, mas compilar a expressão custa caro a cada chamada e alocaria no
+  caminho válido.
+- Usar o texto bruto sem normalizar: geraria paths como `Entrega?.Cep` e `x =>   x .Nome`, que mudam conforme o
+  estilo de quem escreve.
+
+### D2. Regras de string e de coleção com o mesmo nome (item 15 da revisão)
+
+**Decisão (2026-12-23)**: as regras são métodos de extensão da classe de regras (`Rules<T>`), não do valor. As regras de
+string são escritas sobre `Rules<string>` (não genéricas), e as de coleção são genéricas com restrição
+(`NotEmpty<C>(this Rules<C>) where C : IEnumerable`, `Contains<C, I>(this Rules<C>, I) where C : IEnumerable<I>`).
+
+Verificado no .NET 10: para `Rules<string>`, o compilador prefere a sobrecarga não genérica de string, sem ambiguidade:
+
+| Chamada sobre `Rules<string>` | Resolve para |
+|-------------------------------|--------------|
+| `NotEmpty()`                  | regra de string |
+| `Contains("b")`               | regra de string (substring, ordinal por padrão) |
+| `Contains('a')`               | regra de coleção (`char`), aceita |
+| `MinCount(2)`                 | regra de coleção, **bloqueada** (abaixo) |
+
+A família `Count` (`Count`, `NotCount`, `MinCount`, `MaxCount`, `CountInRange`) duplicaria a família `Length` sobre
+string. Ela é bloqueada com sobrecargas em `Rules<string>` marcadas com `[Obsolete("Em string, use MinLength.", error: true)]`:
+elas vencem a resolução e geram o erro `CS0619` com a regra certa. As demais regras de coleção (`Contains(char)`,
+`Each`, `DoesNotContainDuplicate`, `DoesNotContainNull`) continuam disponíveis sobre string, caractere a caractere.
+
+Com o marcador do D3, as regras de string passam a ser `NotEmpty<N>(this Rules<string, N>)` e as de coleção
+`NotEmpty<C, N>(this Rules<C, N>)`. Verificado de novo: a de string continua vencendo (é a mais específica), e o
+bloqueio com `[Obsolete(error: true)]` continua gerando o `CS0619`.
+
+**Alternativas descartadas**
+- Nomes diferentes para coleção (`NotEmptyCollection`, `ContainsItem`): sem ambiguidade, mas a API fica mais feia, e a
+  ambiguidade não existe na prática.
+- Liberar a família `Count` sobre string e só documentar: dois jeitos de dizer a mesma coisa confundem quem lê.
+
+### D3. Marcador de nullability nas regras (item 16 da revisão)
+
+**Decisão (2026-12-23)**: a classe de regras tem dois parâmetros de tipo, `Rules<T, N>`: `T` é **sempre o tipo não
+anulável** (`string`, `int`), e `N` é um marcador de nullability (nomes provisórios: `MaybeNull` e `NotNull`, tipos
+sem instância). `NotNull()` e `Filled()` levam de `Rules<T, MaybeNull>` para `Rules<T, NotNull>`; o `That` escolhe a
+sobrecarga pelo tipo devolvido pelo lambda e produz uma cadeia de `T?` ou de `T`.
+
+Protótipo verificado no .NET 10, sem warnings:
+
+```csharp
+string  a = entrada.Ensure().That(x => x.NotNull().Cpf()).Get();          // string? → string
+int     c = idade.Ensure().That(x => x.NotNull().Positive()).Get();       // int? → int, sem Modify
+string? g = entrada.Ensure().That(x => x.Must(v => v.Length > 0)).Get();  // v é string
+
+// regra do dev escrita uma vez, para string e string?
+public static Rules<string, N> Cpf<N>(this Rules<string, N> r) => r.Must(v => v.Length == 11);
+// regra numérica escrita uma vez, para int, int?, decimal, decimal?...
+public static Rules<T, N> Positive<T, N>(this Rules<T, N> r) where T : struct, INumber<T> => r;
+```
+
+Consequências:
+- **Tipos de referência entram sempre como `MaybeNull`**: o C# não distingue `T` de `T?` (referência) por
+  sobrecarga (verificado: `CS0121`, chamada ambígua). Sem `NotNull()`/`Filled()`, a saída é anulável, mesmo que a
+  entrada seja declarada `string`. É coerente com "campo sem `NotNull` é opcional" e honesto em tempo de execução.
+- **Tipos-valor** têm duas entradas, `T?` → `MaybeNull` e `T` → `NotNull`, em classes estáticas diferentes (as
+  assinaturas colidiriam na mesma classe).
+- **Predicados nunca recebem null**: como nenhum passo roda sobre null, o `Must` recebe `Func<T, bool>` com `T` não
+  anulável.
+- **A Q1 do proposal muda**: `int?` → `int` não precisa mais de `Modify(x => x.GetValueOrDefault())`.
+
+**Alternativas descartadas**
+- `Rules<T>` com a anotação dentro de `T` (`Rules<string?>`): em `Rules<string?>` o predicado recebe `string?`
+  (warnings); uma regra personalizada para string precisa de duas versões (uma sobrecarga gera `CS8620`, duas geram
+  `CS0121`); `int?` continua precisando de `Modify`.
+- Duas sobrecargas de `Ensure` para `string` e `string?`: impossível, a chamada fica ambígua.
+
+### D4. Tipos numéricos e enums `[Flags]` (item 22 da revisão)
+
+**Decisão (2026-12-23)**:
+- As regras numéricas (`Zero`, `Positive`, `Negative` e afins) são escritas uma vez sobre `INumber<T>` (generic math),
+  com o marcador do D3: `Positive<T, N>(this Rules<T, N>) where T : struct, INumber<T>`. Isso cobre `int`, `long`,
+  `decimal`, `double`, `Half`, `BigInteger`... e os anuláveis, sem uma sobrecarga por tipo.
+- `Defined()` num enum `[Flags]` aceita qualquer combinação de membros definidos e falha se sobrar algum bit que não
+  pertence a nenhum membro. Implementação: a máscara (OR de todos os membros) é calculada uma vez por tipo de enum e
+  guardada num cache estático genérico; a regra verifica `(valor & ~máscara) == 0`.
+
+**Alternativa descartada**: `Enum.IsDefined` puro, que rejeita combinações válidas como `Leitura | Escrita`.
+
+### D5. Regex sem backtracking (item 23 da revisão)
+
+**Decisão (2026-12-23)**: um padrão passado como `string` é compilado com `RegexOptions.NonBacktracking`, sem timeout.
+Um `Regex` passado pelo dev é usado como está (opções e timeout dele).
+
+Verificado no .NET 10:
+- `^(a+)+$` sobre 50.000 letras `a` seguidas de `!`: falha em cerca de 50 ms, sem explosão.
+- `(?=a)b` (lookahead) e `(a)\1` (backreference): `NotSupportedException` na construção. A exceção sobe na
+  declaração, e o dev passa um `Regex` próprio.
+
+Os `Regex` criados a partir de `string` ficam num cache por padrão (padrão → `Regex`), porque o `Matches(string)` roda a
+cada validação e construir um `NonBacktracking` custa caro.
+
+**Alternativas descartadas**
+- Timeout fixo com o motor padrão: o valor seria arbitrário, e um timeout numa regra embutida não se encaixa na regra
+  "código do usuário sobe" (o padrão é do dev, mas o motor e o timeout seriam da biblioteca).
+- Impor timeout a um `Regex` pronto: impossível, o timeout é fixado na construção do objeto.
+
+### D6. Zero alocação no caminho válido (item 21 da revisão)
+
+**Decisão (2026-12-23)**: uma cadeia simples (`That` com regras embutidas, terminada em `GetOrThrow()`) não aloca
+quando o valor é válido (ver `ensure-pipeline`, Requirement: Zero alocação no caminho válido).
+
+Como chegar lá:
+- `Ensuring<T>` e `Rules<T, N>` são `struct`. Eles carregam o valor, o texto capturado pelo compilador (literal, sem
+  alocação) e uma referência ao coletor de erros, que começa null.
+- O coletor (lista de erros, contexto de ramo) é criado no primeiro erro.
+- O coletor é **imutável** (decidido em 2026-12-23, regra F4 das regras de código): cada regra que falha devolve um
+  `struct` novo com uma lista nova de erros (`ImmutableArray`/`ImmutableList`), e nenhum `Rules` altera o estado de
+  outro. O custo da cópia fica só no caminho do erro, que já pode alocar.
+- O `Path` é montado só na criação de um erro, a partir do texto bruto dos seletores (D1) e dos índices do `Each`.
+- Os argumentos dos placeholders sofrem boxing e a mensagem é formatada só na criação do erro.
+- Lambdas que não capturam variáveis (o caso comum em `That(n => n.NotNull())`) são cacheados pelo compilador. Os que
+  capturam são código do usuário e alocam por conta dele.
+- `ToResult()` aloca o `Valid<T>`/`Invalid<T>`: é o custo da hierarquia fechada de classes (proposal, Q8), aceito.
+
+Verificação: um teste com `GC.GetAllocatedBytesForCurrentThread()` (no ciclo TDD) e um projeto de benchmarks com
+BenchmarkDotNet, separado da suíte de testes, para acompanhar a evolução, sem meta numérica rígida na v1.
+
+**Alternativa descartada**: classes para `Ensuring<T>`/`Rules<T, N>`, que é mais simples, mas aloca a cada validação, no
+caminho que roda em todo construtor e todo endpoint.
+
+### D7. `.At()` no `Must` e `{Index}` no `Name` (questões 5 e 15 do proposal)
+
+**Decisão (2026-12-23)**:
+- `.At(seletor)` é um modificador do `Must` anterior, no estilo do `WithMessage`. Ele recebe o seletor com
+  `[CallerArgumentExpression]` e usa **só o texto**, normalizado pelas regras do D1; o delegate nunca é chamado (por
+  isso não precisa de proteção de null). Para existir só depois de um `Must`, o `Must` devolve um tipo próprio
+  que expõe `.At()` (detalhe na decisão de tipos públicos).
+- `{Index}` em `o.Name(...)` é trocado, na criação do erro, pelo índice do `Each` mais próximo, que o contexto de ramo já
+  conhece para montar o `Path` (`[n]`). Fora de um `Each`, fica literal, como os placeholders desconhecidos das
+  mensagens.
+
+**Alternativas descartadas**
+- Deixar o `Must` entre campos sempre no objeto: a API não consegue mostrar o erro no campo.
+- Acrescentar o índice automaticamente a todo `Name` dentro de um `Each`: o dev perderia o controle do texto, contra a
+  regra de que o `Name` é responsabilidade dele.
+
+### D8. Itens menores da revisão (7, 11, 12, 13, 14, 17, 18, 25, 26)
+
+**Decisão (2026-12-23)**, aprovada em bloco (requisitos nas specs):
+- **7**: `.Critical()`/`.WithMessage()` só compilam logo depois de uma regra. `Member`, `Each` e `When` devolvem um tipo
+  sem esses modificadores, e `Must` devolve um tipo que tem também o `.At()` (D7). A forma exata vai para a decisão de
+  tipos públicos.
+- **11**: `Invalid<T>` tem sempre pelo menos um erro; `Valid<T>`/`Invalid<T>` só são criados pela biblioteca na v1
+  (abrir depois não quebra ninguém); `EnsureError` tem construtor público. A `EnsureException` tem uma linha
+  `Path: mensagem` por erro na `Message`, e o `ParamName` é o `Path` do primeiro erro.
+- **12**: `o.Critical(Scope.Disabled)` não rebaixa o `NotNull` (cenário em `ensure-pipeline`).
+- **13**: `Each` aceita qualquer `IEnumerable<T>`; o índice é a ordem de enumeração; sem lambda de opções na v1; a
+  enumeração múltipla com outras regras de coleção é documentada.
+- **14**: cada cadeia do `Combine` formata as mensagens com a sua própria cultura (consequência da formatação na
+  criação do erro).
+- **17, 18**: só documentação: a armadilha do `Modify` sem `.Critical()` e o alcance exato do `Sensitive` (só mascara
+  `{Value}`).
+- **25**: os cenários "não compila" viram testes de compilação com Roslyn (compilar um trecho e verificar o
+  diagnóstico).
+- **26**: cenários novos de regra composta, de `Filled()` + `MinLength` sobre null (dois erros, intencional) e de
+  `AddJson` inválido (lança exceção, registro inalterado).
+
+### D9. Limite do `Combine`
+
+**Decisão (2026-12-23)**: no máximo **7 valores** por combinação (fluente e estático), o tamanho de uma `ValueTuple`
+sem aninhamento (`TRest` começa no 8º). Para mais, combina-se resultados já combinados ou valida-se um objeto com
+`Member`. Pode crescer depois sem quebrar nada.
+
+### D10. Tipos públicos
+
+**Decisão (2026-12-23)**. Namespace único: `Ensurance` (um `using` traz a entrada, as regras e os resultados).
+
+**Marcadores** (tipos abstratos sem instância, só para o compilador):
+- nullability (D3): `MaybeNull`, `NotNull`, no namespace raiz. Verificado: não atrapalham os atributos `[NotNull]`,
+  `[MaybeNull]` nem `[Required]` (o compilador ignora classes que não são atributos nessa busca);
+- último passo (item 7, D7): `Step.None`, `Step.Rule`, `Step.Must`, aninhados na classe estática `Step` para não
+  ocupar nomes genéricos no namespace raiz.
+
+**Tipos**
+
+| Tipo | Forma | Papel |
+|------|-------|-------|
+| `Ensuring<T, N>` | `readonly struct` | cadeia em construção: `That`, `Modify`, `Combine`, `GetOrThrow`, `ToResult` |
+| `Rules<T, N, L>` | `readonly struct` | o que o lambda do `That` recebe; regras são extensões sobre ele |
+| `RootOptions` / `BranchOptions` | `readonly struct` | lambdas de opções do `Ensure` (com `Culture`) e do `Member`/`Combine` |
+| `Scope` | `enum` | `Branch`, `Subtree`, `Disabled` |
+| `EnsureResult<T>`, `Valid<T>`, `Invalid<T>` | classes (Q8) | resultado; `EnsureResult.Combine` estático |
+| `EnsureError` | `sealed record` | `Name`, `Path`, `Message`, `Code`, `IsCritical` |
+| `EnsureException` | `: ArgumentException` | `Errors` |
+| `EnsureMessage`, `LiteralMessage`, `LocalizedMessage` | classes | mensagens (tipo base aberto) |
+| `IMessageSource` | interface | fonte de mensagens |
+| `EnsureMessages` | `static class` | `AddJson` |
+
+**Último passo (`L`)**, verificado no .NET 10:
+
+| Último passo | Marcador | Modificadores permitidos |
+|---|---|---|
+| nenhum (início do lambda) ou `Member`/`Each`/`When` | `Step.None` | nenhum |
+| uma regra (`MaxLength`, `NotNull`...) | `Step.Rule` | `.Critical()`, `.WithMessage()` |
+| um `Must` | `Step.Must` | `.Critical()`, `.WithMessage()`, `.At()` |
+
+- O lambda do `That` (e o do `Member`/`Each`/`When`) recebe `Rules<T, N, Step.None>`. O início e os ramos foram
+  fundidos num marcador só porque se comportam igual (nenhum modificador).
+- Um modificador fora do lugar não compila (`CS1929`). A mensagem cita os marcadores
+  (`"Rules<string, MaybeNull, Step.None>" não contém uma definição para "Critical"...`), e a documentação explica esse erro.
+- Uma regra do dev é genérica no marcador de nullability e no último passo:
+
+```csharp
+// com Must: devolve Step.Must (aceita .Critical() e .At())
+public static Rules<string, N, Step.Must> Cpf<N, L>(this Rules<string, N, L> r) =>
+    r.Must(v => CpfValidator.IsValid(v), code: "Cpf", message: new LocalizedMessage("empresa.cpf"));
+
+// composta de regras: devolve Step.Rule; um .Critical() depois dela vale só para a ÚLTIMA regra interna
+public static Rules<string, N, Step.Rule> Cep<N, L>(this Rules<string, N, L> r) =>
+    r.LengthInRange(8, 9).Matches(@"\A\d{5}-?\d{3}\z");
+
+// validação de um tipo inteiro: devolve Step.None, então nenhum modificador compila depois dela
+public static Rules<Endereco, N, Step.None> Endereco<N, L>(this Rules<Endereco, N, L> r) =>
+    r.Member(x => x.Cep, c => c.Filled().Cep()).Member(x => x.Cidade, c => c.Filled());
+```
+
+**`Modify` e null**: numa cadeia `MaybeNull`, o `Modify` ignora o null como todo passo. O delegate recebe `T` não
+anulável, não roda quando o valor é null, e a saída continua `MaybeNull` (requisito em `ensure-pipeline`).
+
+**Alternativa descartada**: verificar o item 7 em tempo de execução (exceção na primeira execução), com `Rules<T, N>`
+de dois parâmetros. As assinaturas ficam mais simples, mas o erro só aparece se algum teste passar por ali.
+
+## Risks / Trade-offs
+
+- [Seletor profundo contorna a proteção de null: `x => x.Entrega.Cep` com `Entrega = null` lança
+  `NullReferenceException`] → é código do usuário, então sobe (regra geral). A documentação recomenda um `Member` por
+  nível (`Member(x => x.Entrega, e => e.Member(y => y.Cep, ...))`), que tem a proteção de null.
+- [Casts e expressões complexas geram paths feios (`((Pj)x).Cnpj`)] → caem na regra "corpo inteiro"; o dev usa
+  `o.Name(...)` se for mostrar ao usuário.
+- [D3: quem passa um `string` declarado não anulável recebe `string?` de volta sem `NotNull()`] → documentar com
+  destaque; o warning do compilador aponta o lugar, e a correção é um `NotNull()` (que também protege em tempo de execução).
+- [D3/D10: os parâmetros de tipo extras aparecem para quem escreve regras personalizadas (`Rules<string, N, L>`)] →
+  exemplos na documentação e nos XML docs; quem só usa as regras nunca escreve o tipo (é inferido no lambda).
+- [D10: a mensagem do `CS1929` cita os marcadores e não é óbvia] → seção da documentação dedicada a esse erro.
+- [D10: `.Critical()` depois de uma regra composta vale só para a última regra interna] → documentar; o autor da regra
+  pode devolver `Step.None` para bloquear os modificadores.
+- [D5: o `NonBacktracking` não suporta lookaround nem backreference, e alguns padrões comuns usam isso] → a
+  `NotSupportedException` aparece no primeiro teste que exercita a regra; a documentação mostra como passar um `Regex`
+  próprio.
+- [D5: o cache de `Regex` por padrão pode crescer se o dev montar padrões dinâmicos] → a documentação recomenda um
+  `Regex` próprio nesses casos; o limite do cache fica para a implementação.
+- [D6: `struct`s grandes copiados a cada regra da cadeia custam CPU] → manter os `struct`s pequenos (valor + referências);
+  medir no benchmark e, se preciso, passar por `in`/`ref`.
+- [D6: o teste de alocação pode ficar instável por causa do JIT na primeira execução] → aquecer antes de medir.
+- [Formatação do código muda o path] → a normalização remove espaços e operadores de null; comentários dentro do
+  seletor não são tratados (caso raro, aceito).

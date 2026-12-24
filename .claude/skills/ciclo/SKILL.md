@@ -1,6 +1,6 @@
 ---
 name: ciclo
-description: Implementa uma tarefa do tasks.md de uma change OpenSpec em ciclo TDD controlado — escreve os testes, confirma que falham, congela os testes, escreve o código, roda os testes e marca a tarefa. Use sempre que for implementar tarefas de uma change (no lugar de editar código direto).
+description: Implementa uma tarefa do tasks.md de uma change OpenSpec em ciclo TDD controlado — escreve os testes, valida os testes com um revisor independente, congela, escreve o código, refatora contra as regras de código, valida o código com um revisor independente, roda os testes e marca a tarefa. Use sempre que for implementar tarefas de uma change (no lugar de editar código direto).
 argument-hint: "[change] [tarefa]"
 ---
 
@@ -12,12 +12,13 @@ Estado atual do ciclo:
 Argumentos: `$ARGUMENTS` (change e número da tarefa; se faltar, escolha a primeira `- [ ]` do `tasks.md` e diga qual).
 
 Os hooks em `.claude/settings.json` impõem as fases: no VERMELHO o código de produção (`src/**`) fica bloqueado; no
-VERDE os testes ficam congelados por hash. Não tente contornar (Bash, `sed`, cópia de arquivo): o `verificar` confere
-os hashes e recusa a conclusão.
+VERDE e no REFATORAR os testes ficam congelados por hash. Não tente contornar (Bash, `sed`, cópia de arquivo): o
+`verificar` confere os hashes e recusa a conclusão.
 
 ## 1. Entender a tarefa
 - Leia a tarefa no `openspec/changes/<change>/tasks.md`, o `design.md` e os cenários das specs (`specs/*/spec.md`)
   que ela cobre. Os cenários `WHEN/THEN` são a fonte dos testes.
+- Leia as regras de código em `.claude/ciclo/regras-de-codigo.md`: valem para o código de produção e para os testes.
 - Se a tarefa não for testável (documentação, configuração), pare e diga ao usuário: só ele pode rodar
   `concluir-sem-teste`.
 
@@ -27,8 +28,10 @@ os hashes e recusa a conclusão.
    Não escreva código de produção nem stubs em `src/`.
 3. Rode `dotnet test` e confirme que falham **pelo motivo certo** (comportamento ausente ou API ainda inexistente),
    não por erro no próprio teste.
+4. **Validação dos testes**: rode o validador no momento `TESTES` (seção "Validador"). Os testes ainda podem mudar.
 
 ## 3. Congelar
+- Só com o validador dos testes APROVADO (ou com os bloqueantes resolvidos pelo usuário).
 - `python3 .claude/ciclo/ciclo.py congelar` (roda os testes e exige que falhem).
 - Se ele recusar porque os testes passaram, o teste não exercita o comportamento novo: reescreva-o ou reavalie com o
   usuário.
@@ -39,10 +42,43 @@ os hashes e recusa a conclusão.
   usuário o teste, o cenário da spec e o porquê, e peça para ele rodar
   `python3 .claude/ciclo/ciclo.py descongelar` (volta ao VERMELHO).
 - Depois de 2 tentativas sem progresso no mesmo erro, pare e explique em vez de tentar uma terceira.
+- Com os testes passando: `python3 .claude/ciclo/ciclo.py refatorar` (confere os hashes e exige que os testes passem).
 
-## 5. Verificar e marcar
+## 5. REFATORAR — revisar contra as regras
+- Releia `.claude/ciclo/regras-de-codigo.md` e revise **todo** o código de produção que a tarefa criou ou alterou,
+  regra por regra. A fase é obrigatória, mesmo quando nada precisa mudar.
+- Refatore em passos pequenos, rodando `dotnet test` depois de cada um. O comportamento não muda e os testes
+  continuam congelados.
+- Se uma regra só puder ser cumprida mudando um teste, **pare** e explique ao usuário (só ele pode `descongelar`).
+- Se uma regra entrar em conflito com o design ou com uma spec, **pare** e leve o conflito ao usuário; não escolha
+  sozinho.
+- **Validação do código**: ao terminar, rode o validador no momento `CÓDIGO` (seção "Validador").
+
+## 6. Verificar e marcar
+- Só com o validador do código APROVADO (ou com os bloqueantes resolvidos pelo usuário).
 - `python3 .claude/ciclo/ciclo.py verificar`: confere os hashes, roda a suíte inteira e marca `- [x]` no `tasks.md`.
-- Relate com evidência: tarefa, testes criados, comando rodado e o resumo da saída (aprovados/falhas).
+- Relate com evidência: tarefa, testes criados, comando rodado, o resumo da saída (aprovados/falhas), o que mudou
+  na refatoração citando a regra (ou "nenhuma mudança", com as regras verificadas), os vereditos dos validadores e
+  **todas as sugestões e dúvidas** deles, para o usuário decidir.
 - Pergunte se segue para a próxima tarefa; não emende ciclos sem o usuário pedir.
+
+## Validador (red team)
+
+Um revisor independente, com contexto limpo, em dois momentos: `TESTES` (passo 2.4) e `CÓDIGO` (fim do passo 5).
+
+1. **Pedido**: copie a seção "Pedido ao validador" de `.claude/ciclo/validador.md` e preencha só os campos `<...>`
+   (change, tarefa, momento, lista dos arquivos criados ou alterados nesta tarefa). Não acrescente resumo, explicação,
+   intenção nem opinião: o validador precisa formar o próprio juízo.
+2. **Disparo**: um subagente novo (ferramenta `Agent`, `subagent_type: "Plan"`, que não tem ferramentas de edição),
+   em primeiro plano. Nunca reaproveite um validador anterior (`SendMessage`): cada rodada começa do zero.
+3. **Registro**: grave o parecer, sem editar, em
+   `openspec/changes/<change>/pareceres/<tarefa>-<testes|codigo>-<rodada>.md` (rodada 1 ou 2).
+4. **Tratamento** (no máximo 2 rodadas por momento):
+   - APROVADO → siga.
+   - REPROVADO na rodada 1 → corrija os bloqueantes com que concorda, dentro da fase (testes no VERMELHO, código no
+     REFATORAR), e rode a rodada 2 com um validador novo.
+   - REPROVADO na rodada 2, ou um bloqueante de que você discorda, ou um bloqueante que só se resolve mudando um teste
+     congelado → **pare** e leve ao usuário: o apontamento, o arquivo de parecer e a sua posição.
+   - Sugestões e dúvidas nunca são aplicadas sozinhas: vão para o relatório do passo 6.
 
 Para desistir de um ciclo sem marcar a tarefa: `python3 .claude/ciclo/ciclo.py abortar`.

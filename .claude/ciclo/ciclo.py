@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Controle do ciclo TDD por tarefa do OpenSpec.
 
-Fases:  livre -> (iniciar) -> vermelho -> (congelar) -> verde -> (verificar) -> livre
+Fases:  livre -> (iniciar) -> vermelho -> (congelar) -> verde -> (refatorar) -> refatorar -> (verificar) -> livre
 
-  vermelho  só arquivos de teste podem ser editados; congelar exige que os testes FALHEM.
-  verde     testes congelados (hash SHA-256); só código de produção pode ser editado.
-            verificar confere os hashes, roda os testes e, se passarem, marca a tarefa no tasks.md.
+  vermelho   só arquivos de teste podem ser editados; congelar exige que os testes FALHEM.
+  verde      testes congelados (hash SHA-256); só código de produção pode ser editado.
+             refatorar confere os hashes e exige que os testes PASSEM.
+  refatorar  testes continuam congelados; o código de produção é revisado contra as regras de código.
+             verificar confere os hashes, roda os testes e, se passarem, marca a tarefa no tasks.md.
 
-Comandos do agente:   status | iniciar <change> <tarefa> | congelar | verificar | abortar
+Comandos do agente:   status | iniciar <change> <tarefa> | congelar | refatorar | verificar | abortar
 Comandos do usuário:  descongelar | concluir-sem-teste <motivo>   (bloqueados para o Claude pelo hook)
 Hooks:                guarda (PreToolUse) | parada (Stop)
 """
@@ -28,6 +30,8 @@ CONFIG = DIR / "ciclo.json"
 ESTADO = DIR / "estado.json"
 HISTORICO = DIR / "historico.jsonl"
 COMANDOS_DO_USUARIO = ("descongelar", "concluir-sem-teste")
+# Fases em que os testes estão congelados.
+FASES_CONGELADAS = ("verde", "refatorar")
 # Regras e estado do ciclo: só o usuário altera (fora do Claude).
 PROTEGIDOS_RE = r"\.claude/(ciclo/|settings(\.local)?\.json|skills/ciclo/)"
 PROTEGIDO_MSG = ("as regras do ciclo (.claude/ciclo/, .claude/settings*.json, .claude/skills/ciclo/) "
@@ -197,14 +201,33 @@ def diferencas(congelados: dict, atuais: dict) -> list[str]:
     return difs
 
 
-def cmd_verificar(_args: list[str]) -> None:
-    cfg, estado = carregar_config(), carregar_estado()
-    exigir_fase(estado, "verde")
+def exigir_testes_intactos(cfg: dict, estado: dict) -> None:
     difs = diferencas(estado["hashes"], hashes_dos_testes(cfg))
     if difs:
         registrar("violacao", tarefa=estado["tarefa"], diferencas=difs)
         falhar("testes congelados foram modificados:\n  " + "\n  ".join(difs) +
                "\nDesfaça as mudanças nos testes ou peça ao usuário para descongelar.")
+
+
+def cmd_refatorar(_args: list[str]) -> None:
+    cfg, estado = carregar_config(), carregar_estado()
+    exigir_fase(estado, "verde")
+    exigir_testes_intactos(cfg, estado)
+    codigo = rodar_testes(cfg)
+    if codigo != 0:
+        registrar("refatorar-falhou", tarefa=estado["tarefa"], codigo=codigo)
+        falhar("testes falhando: só se refatora com os testes passando. Corrija o código de produção.")
+    estado.update(fase="refatorar", refatorar_em=dt.datetime.now().isoformat(timespec="seconds"))
+    salvar_estado(estado)
+    registrar("refatorar", tarefa=estado["tarefa"])
+    print("[ciclo] REFATORAR: testes passando e congelados. Revise o código de produção contra as regras "
+          "de código e rode 'ciclo.py verificar' ao terminar.")
+
+
+def cmd_verificar(_args: list[str]) -> None:
+    cfg, estado = carregar_config(), carregar_estado()
+    exigir_fase(estado, "refatorar")
+    exigir_testes_intactos(cfg, estado)
     codigo = rodar_testes(cfg)
     if codigo != 0:
         registrar("verificar-falhou", tarefa=estado["tarefa"], codigo=codigo)
@@ -217,7 +240,7 @@ def cmd_verificar(_args: list[str]) -> None:
 
 def cmd_abortar(_args: list[str]) -> None:
     estado = carregar_estado()
-    exigir_fase(estado, "vermelho", "verde")
+    exigir_fase(estado, "vermelho", *FASES_CONGELADAS)
     registrar("abortar", tarefa=estado["tarefa"], fase=estado["fase"])
     salvar_estado({"fase": "livre"})
     print("[ciclo] ciclo abortado; tarefa continua pendente.")
@@ -225,7 +248,7 @@ def cmd_abortar(_args: list[str]) -> None:
 
 def cmd_descongelar(_args: list[str]) -> None:
     estado = carregar_estado()
-    exigir_fase(estado, "verde")
+    exigir_fase(estado, *FASES_CONGELADAS)
     estado["fase"] = "vermelho"
     estado.pop("hashes", None)
     salvar_estado(estado)
@@ -237,7 +260,7 @@ def cmd_concluir_sem_teste(args: list[str]) -> None:
     if not args:
         falhar("uso: concluir-sem-teste <motivo>")
     estado = carregar_estado()
-    exigir_fase(estado, "vermelho", "verde")
+    exigir_fase(estado, "vermelho", *FASES_CONGELADAS)
     linha = marcar_tarefa(estado["change"], estado["tarefa"])
     registrar("concluir-sem-teste", tarefa=estado["tarefa"], motivo=" ".join(args))
     salvar_estado({"fase": "livre"})
@@ -285,8 +308,8 @@ def hook_guarda(_args: list[str]) -> None:
     if fase == "vermelho" and tipo == "producao":
         negar(f"fase VERMELHO: escreva primeiro os testes. '{rel}' é código de produção. "
               "Quando os testes estiverem prontos e falhando, rode 'ciclo.py congelar'.")
-    if fase == "verde" and tipo == "teste":
-        negar(f"fase VERDE: '{rel}' está congelado. Ajuste o código de produção. "
+    if fase in FASES_CONGELADAS and tipo == "teste":
+        negar(f"fase {fase.upper()}: '{rel}' está congelado. Ajuste o código de produção. "
               "Se o teste estiver errado, explique ao usuário e peça para ele rodar 'ciclo.py descongelar'.")
     if fase == "livre" and tipo == "producao" and cfg.get("exigir_ciclo", True):
         negar(f"'{rel}' é código de produção e não há ciclo ativo. "
@@ -296,16 +319,23 @@ def hook_guarda(_args: list[str]) -> None:
 def hook_parada(_args: list[str]) -> None:
     entrada = json.load(sys.stdin)
     estado = carregar_estado()
-    if estado["fase"] == "verde" and not entrada.get("stop_hook_active"):
-        print(f"[ciclo] a tarefa {estado['tarefa']} está na fase VERDE. Rode 'ciclo.py verificar' "
+    if entrada.get("stop_hook_active"):
+        return
+    if estado["fase"] == "verde":
+        print(f"[ciclo] a tarefa {estado['tarefa']} está na fase VERDE. Rode 'ciclo.py refatorar' "
+              "antes de parar, ou explique ao usuário o que impede a conclusão.", file=sys.stderr)
+        sys.exit(2)
+    if estado["fase"] == "refatorar":
+        print(f"[ciclo] a tarefa {estado['tarefa']} está na fase REFATORAR. Rode 'ciclo.py verificar' "
               "antes de parar, ou explique ao usuário o que impede a conclusão.", file=sys.stderr)
         sys.exit(2)
 
 
 COMANDOS = {
     "status": cmd_status, "iniciar": cmd_iniciar, "congelar": cmd_congelar,
-    "verificar": cmd_verificar, "abortar": cmd_abortar, "descongelar": cmd_descongelar,
-    "concluir-sem-teste": cmd_concluir_sem_teste, "guarda": hook_guarda, "parada": hook_parada,
+    "refatorar": cmd_refatorar, "verificar": cmd_verificar, "abortar": cmd_abortar,
+    "descongelar": cmd_descongelar, "concluir-sem-teste": cmd_concluir_sem_teste,
+    "guarda": hook_guarda, "parada": hook_parada,
 }
 
 if __name__ == "__main__":

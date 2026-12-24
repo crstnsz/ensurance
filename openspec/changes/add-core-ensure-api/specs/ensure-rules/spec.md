@@ -53,8 +53,8 @@ regras embutidas SHALL ser normais por padrão e MUST poder ser marcadas como cr
 - **THEN** o erro `Ensure.Matches` é crítico e o `Modify` não é executado
 
 ### Requirement: Regras de null
-O catálogo SHALL incluir `NotNull()` (falha se o valor é null; torna o tipo não anulável para as regras seguintes no
-caso de tipos de referência) e `Null()` (falha se o valor não é null).
+O catálogo SHALL incluir `NotNull()` (falha se o valor é null; torna o tipo não anulável para as regras seguintes e para
+a saída, tanto em tipos de referência quanto em tipos-valor anuláveis) e `Null()` (falha se o valor não é null).
 
 #### Scenario: NotNull com string
 - **GIVEN** `string? s = null` e `s.Ensure().That(x => x.NotNull())`
@@ -93,8 +93,9 @@ ordinal.
 
 ### Requirement: Regras de comparação
 Para valores `IComparable<T>`, o catálogo SHALL incluir `Min(v)` (>= v), `Max(v)` (<= v), `GreaterThan(v)`,
-`LessThan(v)`, `InRange(min, max)` (inclusivo) e `InRangeExclusive(min, max)`. Para números, SHALL incluir também
-`Zero()`, `NotZero()`, `Positive()`, `NotPositive()`, `Negative()` e `NotNegative()`.
+`LessThan(v)`, `InRange(min, max)` (inclusivo) e `InRangeExclusive(min, max)`. Para números (todo tipo que
+implementa `INumber<T>`, e os seus anuláveis), SHALL incluir também `Zero()`, `NotZero()`, `Positive()`, `NotPositive()`,
+`Negative()` e `NotNegative()`.
 
 #### Scenario: InRange inclusivo
 - **GIVEN** `idade = 150` e `x.InRange(0, 150)`
@@ -155,6 +156,12 @@ MUST NOT ser crítico por natureza; para parar o ramo com null, usa-se `NotNull(
 - **THEN** o `Modify` recebe `""` (e não null), sem `NullReferenceException`
 - **AND** o resultado é inválido, com o erro `Ensure.Filled`
 
+#### Scenario: Filled sobre null seguido de outra regra
+- **GIVEN** `string? nome = null` e `x.Filled().MinLength(3)`
+- **WHEN** a validação roda
+- **THEN** existem dois erros, `Ensure.Filled` e `Ensure.MinLength` (intencional: o null vira `""`, e `""` também falha
+  no `MinLength`; para ter um erro só, use `NotNull()`)
+
 #### Scenario: Filled com espaços
 - **GIVEN** `nome = "   "` e `x.Filled()`
 - **WHEN** a validação roda
@@ -189,25 +196,45 @@ O catálogo SHALL incluir `Empty()`, `NotEmpty()`, `WhiteSpace()`, `NotWhiteSpac
 - **WHEN** a validação roda
 - **THEN** existe o erro `Ensure.LengthInRange`
 
-### Requirement: Regras de string: prefixo, sufixo e padrão
-O catálogo SHALL incluir `StartsWith(s)`, `DoesNotStartWith(s)`, `EndsWith(s)` e `DoesNotEndWith(s)` (ordinais por
-padrão, com sobrecarga de `StringComparison`), além de `Matches(padrão)` e `DoesNotMatch(padrão)` (aceitando `string`
-ou `Regex`). A avaliação de padrões MUST usar um tempo limite (timeout) para mitigar ReDoS.
-
-#### Scenario: Matches
-- **GIVEN** `cep = "12345-678"` e `x.Matches(@"\A\d{8}\z")`
-- **WHEN** a validação roda
-- **THEN** existe o erro `Ensure.Matches`
+### Requirement: Regras de string: prefixo, sufixo e conteúdo
+O catálogo SHALL incluir `StartsWith(s)`, `DoesNotStartWith(s)`, `EndsWith(s)`, `DoesNotEndWith(s)`, `Contains(s)` e
+`DoesNotContain(s)` (substring), ordinais por padrão, com sobrecarga de `StringComparison`.
 
 #### Scenario: StartsWith ordinal
 - **GIVEN** `codigo = "br-001"` e `x.StartsWith("BR")`
 - **WHEN** a validação roda
 - **THEN** existe o erro `Ensure.StartsWith`
 
-#### Scenario: Padrão que estoura o tempo limite
-- **GIVEN** um padrão com backtracking catastrófico e uma entrada maliciosa
-- **WHEN** a avaliação excede o tempo limite
-- **THEN** a exceção de timeout sobe (regra geral: código do usuário sempre sobe) e não vira erro de validação
+### Requirement: Regras de string: padrão
+O catálogo SHALL incluir `Matches(padrão)` e `DoesNotMatch(padrão)`, aceitando `string` ou `Regex`.
+
+#### Scenario: Matches
+- **GIVEN** `cep = "12345-678"` e `x.Matches(@"\A\d{8}\z")`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Matches`
+
+### Requirement: Padrão string sem backtracking
+Um padrão passado como `string` MUST ser compilado com `RegexOptions.NonBacktracking` (imune a backtracking
+catastrófico, sem timeout). Se ele usar um recurso que esse modo não suporta (lookaround, backreference), a
+`NotSupportedException` MUST subir na declaração, e o dev passa um `Regex` próprio.
+
+#### Scenario: Padrão string imune a backtracking catastrófico
+- **GIVEN** `x.Matches(@"^(a+)+$")` e uma entrada de 50.000 letras `a` seguidas de `!`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Matches`, sem timeout e em tempo linear
+
+#### Scenario: Recurso não suportado no padrão string
+- **WHEN** a regra é declarada com `x.Matches(@"(?=a)b")` (lookahead)
+- **THEN** uma `NotSupportedException` sobe e não vira erro de validação
+
+### Requirement: Regex do dev
+Um `Regex` passado pelo dev MUST ser usado como está, com as opções e o timeout dele; uma exceção de timeout dele MUST
+subir (código do usuário).
+
+#### Scenario: Timeout de um Regex do dev
+- **GIVEN** `x.Matches(new Regex(padrao, RegexOptions.None, TimeSpan.FromMilliseconds(10)))` e uma entrada que estoura o tempo
+- **WHEN** a validação roda
+- **THEN** a `RegexMatchTimeoutException` sobe (código do usuário) e não vira erro de validação
 
 ### Requirement: Regras de string: formatos
 O catálogo SHALL incluir `Email()` (verificação simples: um `@` que não está no início nem no fim), `CreditCard()`
@@ -244,6 +271,20 @@ Para coleções, o catálogo SHALL incluir `Empty()`, `NotEmpty()`, `Count(n)`, 
 - **WHEN** a validação roda
 - **THEN** existe o erro `Ensure.DoesNotContainDuplicate`
 
+### Requirement: Regras de coleção sobre string
+Sobre `string`, as regras de string com o mesmo nome (`Empty`, `NotEmpty`, `Contains(string)`) MUST prevalecer sobre as
+de coleção, e a família `Count` (`Count`, `NotCount`, `MinCount`, `MaxCount`, `CountInRange`) MUST NOT compilar, com um
+erro que indica a regra equivalente da família `Length`.
+
+#### Scenario: Regra de string vence a de coleção
+- **GIVEN** `nome = "abc"` e `x.Contains("b")`
+- **WHEN** a validação roda
+- **THEN** a comparação é de substring e o resultado é válido
+
+#### Scenario: Família Count bloqueada em string
+- **WHEN** o dev escreve `nome.Ensure().That(x => x.MinCount(2))` com `nome` do tipo `string`
+- **THEN** o código não compila, com um erro que indica a regra equivalente (`MinLength`)
+
 ### Requirement: Regras de pertinência
 Para qualquer tipo, o catálogo SHALL incluir `In(colecao)` e `NotIn(colecao)`, que verificam se o valor pertence (ou
 não) à coleção informada, com sobrecarga de `IEqualityComparer<T>`.
@@ -255,7 +296,18 @@ não) à coleção informada, com sobrecarga de `IEqualityComparer<T>`.
 
 ### Requirement: Regras de enum
 Para enums (e enums anuláveis), o catálogo SHALL incluir `Defined()` (o valor é um membro definido),
-`HasFlag(flag)` e `DoesNotHaveFlag(flag)`.
+`HasFlag(flag)` e `DoesNotHaveFlag(flag)`. Num enum marcado com `[Flags]`, `Defined()` MUST aceitar qualquer combinação
+de membros definidos (inclusive o `0`, se definido) e MUST falhar se houver algum bit que não pertence a nenhum membro.
+
+#### Scenario: Combinação de flags
+- **GIVEN** `[Flags] enum Acesso { Nenhum = 0, Leitura = 1, Escrita = 2 }`, `acesso = Acesso.Leitura | Acesso.Escrita` e `x.Defined()`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+#### Scenario: Bit desconhecido em flags
+- **GIVEN** o mesmo enum, `acesso = (Acesso)4` e `x.Defined()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Defined`
 
 #### Scenario: Enum fora do intervalo
 - **GIVEN** `nivel = (NivelErro)4`, sem membro 4, e `x.Defined()`
@@ -304,9 +356,19 @@ Para `Uri`, o catálogo SHALL incluir `Absolute()`, `Relative()`, `Scheme(s)`, `
 - **THEN** existe o erro `Ensure.Https`
 
 ### Requirement: Regra livre Must
-O catálogo SHALL incluir `Must(predicado, code, message)`, em que `message` MUST ser uma `LocalizedMessage`; a
-biblioteca MUST NOT procurar a mensagem de um `Must` nas suas tabelas embutidas. O `code` MUST NOT usar o prefixo
-reservado `Ensure.`.
+O catálogo SHALL incluir `Must(predicado, code, message)`, em que `message` é uma `EnsureMessage` (ver
+`ensure-errors`, Requirement: Tipos de mensagem): `LiteralMessage`, `LocalizedMessage` ou uma implementação do dev.
+`message` MUST NOT ser null (`ArgumentNullException` na declaração). A biblioteca MUST NOT procurar a mensagem de um
+`Must` nas suas tabelas embutidas. O `code` MUST NOT usar o prefixo reservado `Ensure.`.
+
+#### Scenario: Regra personalizada com texto literal
+- **GIVEN** a regra `r.Must(v => CpfValidator.IsValid(v), code: "Cpf", message: new LiteralMessage("{Name} não é um CPF válido"))` sobre `doc.Ensure(o => o.Name("Documento"))`
+- **WHEN** ela falha
+- **THEN** o erro tem `Code = "Cpf"` e `Message = "Documento não é um CPF válido"`
+
+#### Scenario: Mensagem nula
+- **WHEN** um `Must` é declarado com `message: null`
+- **THEN** a biblioteca lança `ArgumentNullException` na declaração
 
 #### Scenario: Regra personalizada
 - **GIVEN** a regra `r.Must(v => CpfValidator.IsValid(v), code: "Cpf", message: new LocalizedMessage("empresa.cpf"))`

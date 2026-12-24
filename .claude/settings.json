@@ -4,6 +4,7 @@
       "Bash(python3 .claude/ciclo/ciclo.py status)",
       "Bash(python3 .claude/ciclo/ciclo.py iniciar *)",
       "Bash(python3 .claude/ciclo/ciclo.py congelar)",
+      "Bash(python3 .claude/ciclo/ciclo.py refatorar)",
       "Bash(python3 .claude/ciclo/ciclo.py verificar)",
       "Bash(dotnet build *)",
       "Bash(dotnet test *)"

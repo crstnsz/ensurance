@@ -58,8 +58,43 @@ promovida a crítica com `.Critical()` logo após ela.
 - **WHEN** a validação roda
 - **THEN** existe só o erro `Ensure.Matches`, crítico
 
+### Requirement: Cada That é um ramo
+Cada estágio `That` SHALL ser um ramo próprio. Um erro crítico de regra (`.Critical()` ou regra crítica por natureza,
+como `NotNull`) MUST cancelar o restante daquele `That` e os `Modify` que vierem antes do próximo `That`; o próximo
+`That` MUST começar normalmente.
+
+#### Scenario: Critical de regra encerra só o That
+- **GIVEN** `codigo = "ab"` e `codigo.Ensure().That(x => x.Matches(@"\A\d+\z").Critical().MaxLength(1)).That(x => x.MinLength(5))`
+- **WHEN** a validação roda
+- **THEN** existem os erros `Ensure.Matches` (crítico) e `Ensure.MinLength`, nessa ordem
+- **AND** o `MaxLength` não é avaliado
+
+#### Scenario: NotNull em That separado
+- **GIVEN** `string? nome = null` e `nome.Ensure().That(x => x.NotNull()).That(x => x.Filled())`
+- **WHEN** a validação roda
+- **THEN** existem os erros `Ensure.NotNull` (crítico) e `Ensure.Filled`, porque o segundo `That` é um novo ramo
+- **AND** com `x.NotNull().Filled()` no mesmo `That`, existiria só o `Ensure.NotNull`
+
+### Requirement: Modify cancelado encerra a cadeia
+Se um `Modify` foi cancelado por um erro crítico, nenhum estágio seguinte MUST ser executado, porque não existe o valor
+transformado para validar.
+
+#### Scenario: Modify cancelado encerra a cadeia
+- **GIVEN** `t = "abc"` e `t.Ensure().That(x => x.Matches(@"\A\d+\z").Critical()).Modify(x => int.Parse(x)).That(x => x.Positive())`
+- **WHEN** a validação roda
+- **THEN** o `Modify` não é executado, o `Positive` não é avaliado e existe só o erro `Ensure.Matches`
+
+### Requirement: Critical na raiz cancela a cadeia
+Com `o.Critical()` nas opções do `Ensure`, o primeiro erro MUST cancelar a cadeia inteira (todos os `That` e `Modify`
+seguintes). As cadeias de um `Combine` MUST ser independentes entre si.
+
+#### Scenario: Critical de ramo cancela a cadeia
+- **GIVEN** `codigo = "ab"` e `codigo.Ensure(o => o.Critical()).That(x => x.Matches(@"\A\d+\z")).That(x => x.MinLength(5))`
+- **WHEN** a validação roda
+- **THEN** existe só o erro `Ensure.Matches`, crítico
+
 ### Requirement: Todo passo ignora null
-Todo passo (regras, `Member`, `Each`, `When`, `Must`) MUST ser ignorado quando o valor atual é null, exceto `NotNull`
+Todo passo (regras, `Member`, `Each`, `When`, `Must`, `Modify`) MUST ser ignorado quando o valor atual é null, exceto `NotNull`
 e `Filled`. Nenhum seletor ou predicado do usuário MUST ser executado sobre um valor atual null.
 
 #### Scenario: Member sobre pai null
@@ -74,15 +109,43 @@ e `Filled`. Nenhum seletor ou predicado do usuário MUST ser executado sobre um 
 
 ### Requirement: Inferência de nullability
 Quando `NotNull()` (ou `Filled()`, para string) aparece numa cadeia de regras, as regras seguintes e o valor que sai do
-`That` MUST ser vistos pelo compilador como não anuláveis, sem warnings de nullability.
+`That` MUST ser vistos pelo compilador como não anuláveis, sem warnings de nullability. Isso MUST valer para tipos de
+referência e para tipos-valor anuláveis (`int?` → `int` só com `NotNull()`, sem `Modify`).
 
 #### Scenario: Tipo inferido no That
 - **WHEN** o dev escreve `string nome = entrada.Ensure().That(n => n.NotNull().MinLength(1)).GetOrThrow()` com `entrada` do tipo `string?`
 - **THEN** o código compila sem warning de nullability
 
+#### Scenario: Tipo-valor anulável sem Modify
+- **WHEN** o dev escreve `int idade = idadeOpcional.Ensure().That(x => x.NotNull().InRange(0, 150)).GetOrThrow()` com `idadeOpcional` do tipo `int?`
+- **THEN** o código compila sem warning e, com `idadeOpcional = 30`, o resultado é o `int` 30
+
 #### Scenario: Tipo inferido no Member
 - **WHEN** o dev escreve `.Member(x => x.Entrega, e => e.NotNull().Member(x => x.Cep, c => c.Filled()))` com `Entrega` do tipo `Endereco?`
 - **THEN** o seletor `x => x.Cep` compila sem warning de nullability
+
+### Requirement: Referência entra como anulável
+Para tipos de referência, a entrada MUST ser tratada como "pode ser null", mesmo que o tipo declarado seja não anulável:
+sem `NotNull()` ou `Filled()`, o valor que sai é anulável (`string` → `string?`). Para tipos-valor não anuláveis, a
+saída MUST continuar não anulável.
+
+#### Scenario: Referência sem NotNull sai anulável
+- **WHEN** o dev escreve `string r = codigo.Ensure().That(x => x.MaxLength(3)).GetOrThrow()` com `codigo` do tipo `string`
+- **THEN** o compilador emite um warning de nullability na atribuição (a saída é `string?`)
+
+### Requirement: Predicados recebem o tipo não anulável
+Os predicados e as regras (inclusive `Must` e as regras personalizadas) MUST receber sempre o valor com o tipo não
+anulável, porque nenhum passo roda sobre null. Uma regra personalizada MUST poder ser declarada uma única vez e valer
+antes e depois do `NotNull()`.
+
+#### Scenario: Predicado recebe o tipo não anulável
+- **WHEN** o dev escreve `entrada.Ensure().That(x => x.Must(v => v.Length > 0, code: "C", message: "m"))` com `entrada` do tipo `string?`
+- **THEN** o lambda `v => v.Length > 0` compila sem warning de nullability (`v` é `string`)
+
+#### Scenario: Regra personalizada escrita uma vez
+- **GIVEN** uma regra personalizada declarada uma única vez para string
+- **WHEN** ela é usada numa cadeia de `string?` antes do `NotNull()` e numa cadeia depois do `NotNull()`
+- **THEN** as duas chamadas compilam sem warning, e a segunda mantém a saída não anulável
 
 ### Requirement: Member
 `Member(seletor, regras)` SHALL validar um membro do valor atual como um ramo independente. Os erros de membros irmãos
@@ -98,6 +161,12 @@ normal), e os erros dos dois compartilham o mesmo caminho.
 - **GIVEN** `.Member(x => x.Senha, s => s.NotNull(), o => o.Critical()).Member(x => x.Senha, s => s.MinLength(8))` com `Senha = "abc"`
 - **WHEN** a validação roda
 - **THEN** existe o erro `Ensure.MinLength` com `Path = "input.Senha"`
+
+#### Scenario: Regra composta reaproveita a validação de um tipo
+- **GIVEN** uma extensão do dev `Endereco<N, L>(this Rules<Endereco, N, L> r)` que aplica `Member(x => x.Cep, ...)` e `Member(x => x.Cidade, ...)`
+- **AND** `.Member(x => x.Entrega, e => e.NotNull().Endereco()).Member(x => x.Cobranca, c => c.Endereco())` com `Cep` inválido nos dois
+- **WHEN** a validação roda
+- **THEN** existem erros em `input.Entrega.Cep` e `input.Cobranca.Cep`
 
 ### Requirement: Caminho dos membros
 O caminho de um `Member` MUST ser o caminho do pai + `"."` + o corpo do seletor sem o parâmetro do lambda. Se o corpo não
@@ -124,6 +193,23 @@ os itens MUST ser acumulados.
 - **WHEN** a validação roda com `.Each(i => i.Member(x => x.Quantidade, q => q.Positive()))`
 - **THEN** existem erros em `input.Itens[0].Quantidade` e `input.Itens[3].Quantidade`
 
+### Requirement: Coleções aceitas pelo Each
+`Each` MUST aceitar qualquer `IEnumerable<T>`, inclusive coleções sem índice (`HashSet<T>`) e sequências preguiçosas; o
+índice `[n]` MUST ser a posição na ordem de enumeração. A biblioteca MAY enumerar a coleção mais de uma vez quando
+outras regras de coleção a acompanham (ex.: `NotEmpty().Each(...)`); isso é documentado.
+
+#### Scenario: Coleção sem índice
+- **GIVEN** um `HashSet<int>` com os itens `5` e `-1`, nessa ordem de enumeração, e `.Each(i => i.Positive())`
+- **WHEN** a validação roda
+- **THEN** existe um erro com o índice `[1]` no `Path`
+
+### Requirement: Each sem opções
+`Each` MUST NOT aceitar lambda de opções na v1: as opções vêm do `Member` que o contém (com `Scope.Subtree`).
+
+#### Scenario: Each sem opções
+- **WHEN** o dev escreve `.Each(i => i.Positive(), o => o.Critical())`
+- **THEN** o código não compila
+
 ### Requirement: When
 `When(predicado, regras)` SHALL aplicar as regras ao valor atual somente quando o predicado é verdadeiro. O predicado
 MUST ser avaliado mesmo que outros ramos tenham falhado; a biblioteca MUST NOT criar proteção extra para o que o
@@ -148,25 +234,74 @@ foi declarado.
 - **WHEN** a validação roda
 - **THEN** existe o erro `PeriodoInvalido` com `Path = "periodo"`
 
+### Requirement: At no Must
+`.At(seletor)`, logo depois de um `Must`, SHALL ligar o erro desse `Must` a um membro do objeto: o `Path` do erro MUST
+ser o caminho do objeto + `"."` + o seletor normalizado (as mesmas regras do caminho dos membros), e o `Name` MUST
+copiar esse `Path`, salvo se o ramo tiver `o.Name(...)`. O seletor do `.At()` MUST NOT ser executado: só o texto dele é
+usado. `.At()` MUST estar disponível somente logo depois de um `Must`.
+
+#### Scenario: Erro ligado ao campo
+- **GIVEN** `periodo.Ensure().That(p => p.NotNull().Must(x => x.Fim > x.Inicio, code: "Periodo.Ordem", message: "fim antes do início").At(x => x.Fim))` com `Fim < Inicio`
+- **WHEN** a validação roda
+- **THEN** o erro tem `Path = "periodo.Fim"` e `Name = "periodo.Fim"`
+
+#### Scenario: Seletor do At não executa
+- **GIVEN** o mesmo `Must` com `.At(x => x.Entrega!.Cep)` e `Entrega = null`
+- **WHEN** a validação falha
+- **THEN** não há `NullReferenceException`, e o erro tem `Path = "periodo.Entrega.Cep"`
+
+#### Scenario: At só depois de Must
+- **WHEN** o dev escreve `x.MaxLength(3).At(y => y.Nome)`
+- **THEN** o código não compila
+
 ### Requirement: Modify
 `Modify(transformação)` SHALL ser um estágio fora do `That` que substitui o valor atual, podendo mudar o seu tipo. Ele
-MUST ser executado se não houver erro crítico até ali; erros normais MUST NOT impedi-lo. Um `That` depois de um `Modify`
-MUST validar o valor transformado, acumulando com os erros anteriores.
+MUST ser executado se não houver erro crítico no `That` imediatamente anterior nem um cancelamento da cadeia (ver
+Requirements: Cada That é um ramo, Critical na raiz cancela a cadeia); erros normais MUST NOT impedi-lo. Um `That`
+depois de um `Modify` MUST validar o valor transformado, acumulando com os erros anteriores.
 
 #### Scenario: Validar depois de transformar
 - **GIVEN** `titulo = "   "` e `titulo.Ensure().That(t => t.NotNull()).Modify(t => t.Trim()).That(t => t.Filled())`
 - **WHEN** a validação roda
 - **THEN** existe o erro `Ensure.Filled`
 
-#### Scenario: Anulável para não anulável
-- **GIVEN** `int? idade = 30` e `idade.Ensure().That(x => x.NotNull()).Modify(x => x.GetValueOrDefault()).That(x => x.InRange(0, 150)).GetOrThrow()`
+#### Scenario: Transformação que muda o tipo
+- **GIVEN** `string? texto = "30"` e `texto.Ensure().That(x => x.NotNull().Matches(@"\A\d+\z").Critical()).Modify(x => int.Parse(x)).That(x => x.InRange(0, 150)).GetOrThrow()`
 - **WHEN** a validação roda
 - **THEN** o resultado é o `int` 30
 
 #### Scenario: Erro crítico impede o Modify
-- **GIVEN** `int? idade = null` e a mesma cadeia
+- **GIVEN** `string? texto = null` e a mesma cadeia
 - **WHEN** a validação roda
 - **THEN** o `Modify` não é executado e existe só o erro `Ensure.NotNull`
+
+### Requirement: Modify ignora null
+Numa cadeia que pode ser null, o `Modify` MUST ignorar o null, como todo passo: a transformação recebe o tipo não
+anulável, não é executada quando o valor é null, o null segue adiante, e a cadeia continua podendo ser null.
+
+#### Scenario: Modify ignora null
+- **GIVEN** `string? apelido = null` e `apelido.Ensure().That(a => a.MaxLength(30)).Modify(a => a.Trim()).ToResult()`
+- **WHEN** a validação roda
+- **THEN** a transformação não é executada, não há `NullReferenceException` e o resultado é válido com o valor null
+
+### Requirement: Zero alocação no caminho válido
+Uma cadeia de `That` com regras embutidas, sem `Member`, `Each` nem `Combine`, terminada em `GetOrThrow()`, MUST NOT
+alocar memória no heap quando o valor é válido. O `ToResult()` MAY alocar só o objeto de resultado (`Valid<T>`).
+
+#### Scenario: Cadeia simples válida não aloca
+- **GIVEN** `nome = "Ana"` e `nome.Ensure().That(n => n.NotNull().MaxLength(100)).GetOrThrow()`, já executado uma vez (aquecido)
+- **WHEN** a chamada é medida com `GC.GetAllocatedBytesForCurrentThread()` antes e depois
+- **THEN** a diferença é zero
+
+### Requirement: Alocação só no erro
+Com `Member` e `Each`, as únicas alocações permitidas no caminho válido MUST ser as do próprio código do usuário
+(closures que capturam variáveis, o enumerador de um `IEnumerable`). A lista de erros, o `Path` e a formatação das
+mensagens MUST ser criados somente quando há erro.
+
+#### Scenario: Erro aloca só quando acontece
+- **GIVEN** a mesma cadeia com `nome = null` e `ToResult()`
+- **WHEN** a validação roda
+- **THEN** o resultado é inválido, com o `Path` e a mensagem montados (a alocação acontece só neste caminho)
 
 ### Requirement: Código do usuário sempre sobe
 Uma exceção lançada por qualquer delegate do usuário (seletor de `Member`, predicado de `When` ou `Must`, transformação
@@ -213,9 +348,37 @@ ramo e todos os descendentes) ou `Scope.Disabled` (desliga). Em `Sensitive` e `N
 - **WHEN** o dev escreve `o => o.Sensitive()` sem escopo
 - **THEN** o código não compila
 
+#### Scenario: Critical desligado não rebaixa o NotNull
+- **GIVEN** um pai com `o.Critical(Scope.Subtree)` e o filho `.Member(x => x.Nome, n => n.NotNull().MinLength(3), o => o.Critical(Scope.Disabled))` com `Nome = null`
+- **WHEN** a validação roda
+- **THEN** existe só o erro `Ensure.NotNull`, crítico (a gravidade do `NotNull` é fixa)
+
+### Requirement: Modificadores só depois de regras
+Os modificadores de regra (`.Critical()`, `.WithMessage(...)` e, depois de `Must`, `.At(...)`) SHALL estar disponíveis
+somente logo depois de uma regra. Depois de `Member`, `Each` e `When`, eles MUST NOT compilar; as opções desses ramos
+vão no lambda de opções.
+
+#### Scenario: Critical depois de Member
+- **WHEN** o dev escreve `.Member(x => x.Nome, n => n.Filled()).Critical()`
+- **THEN** o código não compila
+
+#### Scenario: WithMessage depois de Each
+- **WHEN** o dev escreve `.Each(i => i.Positive()).WithMessage("x")`
+- **THEN** o código não compila
+
 ### Requirement: Nome do ramo
 `o.Name(nome)` SHALL substituir o nome do ramo pelo texto informado, sem prefixo do pai. O `Name` MUST NOT ser herdado:
-filhos sem `Name` mantêm o caminho do código. Sem `Name`, o nome do erro MUST ser igual ao seu `Path`.
+filhos sem `Name` mantêm o caminho do código. Sem `Name`, o nome do erro MUST ser igual ao seu `Path`. O texto de
+`o.Name(...)` MAY conter `{Index}`, que MUST ser trocado pelo índice do item do `Each` mais próximo (o mais interno, se
+houver `Each` aninhados). Fora de um `Each`, `{Index}` MUST ficar literal.
+
+#### Scenario: Index no Name dentro do Each
+- **WHEN** o quarto item falha em `.Member(x => x.Itens, i => i.Each(it => it.Member(x => x.Preco, p => p.Positive(), o => o.Name("itens[{Index}].preco"))))`
+- **THEN** o erro tem `Name = "itens[3].preco"` e `Path = "input.Itens[3].Preco"`
+
+#### Scenario: Index fora do Each
+- **WHEN** um erro ocorre num ramo com `o => o.Name("campo{Index}")`, fora de qualquer `Each`
+- **THEN** o erro tem `Name = "campo{Index}"`
 
 #### Scenario: Name substitui o caminho inteiro
 - **WHEN** um erro ocorre em `.Member(x => x.Cep, c => c.Filled(), o => o.Name("cep"))` dentro de `input.Entrega`
