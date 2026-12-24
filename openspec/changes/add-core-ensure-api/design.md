@@ -1,6 +1,6 @@
 # Design
 
-> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D14 decididos.
+> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D18 decididos.
 
 ## Context
 
@@ -162,8 +162,8 @@ Como chegar lá:
 - O coletor é **imutável** (decidido em 2026-12-23, regra F4 das regras de código): cada regra que falha devolve um
   `struct` novo com uma lista nova de erros (`ImmutableArray`/`ImmutableList`), e nenhum `Rules` altera o estado de
   outro. O custo da cópia fica só no caminho do erro, que já pode alocar.
-- O `Path` é montado só na criação de um erro, a partir do texto bruto dos seletores (D1) e dos índices do `Each`.
-- Os argumentos dos placeholders sofrem boxing e a mensagem é formatada só na criação do erro.
+- O `Path` é montado só quando há erro (D15), a partir do texto bruto dos seletores (D1) e dos índices do `Each`.
+- Os argumentos dos placeholders sofrem boxing e a mensagem é formatada só quando há erro, no fim do `That` (D15).
 - Lambdas que não capturam variáveis (o caso comum em `That(n => n.NotNull())`) são cacheados pelo compilador. Os que
   capturam são código do usuário e alocam por conta dele.
 - `ToResult()` aloca o `Valid<T>`/`Invalid<T>`: é o custo da hierarquia fechada de classes (proposal, Q8), aceito.
@@ -181,7 +181,7 @@ caminho que roda em todo construtor e todo endpoint.
   `[CallerArgumentExpression]` e usa **só o texto**, normalizado pelas regras do D1; o delegate nunca é chamado (por
   isso não precisa de proteção de null). Para existir só depois de um `Must`, o `Must` devolve um tipo próprio
   que expõe `.At()` (detalhe na decisão de tipos públicos).
-- `{Index}` em `o.Name(...)` é trocado, na criação do erro, pelo índice do `Each` mais próximo, que o contexto de ramo já
+- `{Index}` em `o.Name(...)` é trocado, quando o `Name` do erro é montado, pelo índice do `Each` mais próximo, que o contexto de ramo já
   conhece para montar o `Path` (`[n]`). Fora de um `Each`, fica literal, como os placeholders desconhecidos das
   mensagens.
 
@@ -202,8 +202,8 @@ caminho que roda em todo construtor e todo endpoint.
 - **12**: `o.Critical(Scope.Disabled)` não rebaixa o `NotNull` (cenário em `ensure-pipeline`).
 - **13**: `Each` aceita qualquer `IEnumerable<T>`; o índice é a ordem de enumeração; sem lambda de opções na v1; a
   enumeração múltipla com outras regras de coleção é documentada.
-- **14**: cada cadeia do `Combine` formata as mensagens com a sua própria cultura (consequência da formatação na
-  criação do erro).
+- **14**: cada cadeia do `Combine` formata as mensagens com a sua própria cultura (consequência da formatação no
+  fim de cada `That`).
 - **17, 18**: só documentação: a armadilha do `Modify` sem `.Critical()` e o alcance exato do `Sensitive` (só mascara
   `{Value}`).
 - **25**: os cenários "não compila" viram testes de compilação com Roslyn (compilar um trecho e verificar o
@@ -343,6 +343,76 @@ alcança todos os `That` e cancela a cadeia.
 **Alternativa descartada**: o `When` como ramo próprio. Uma condição em volta da regra mudaria o significado do
 `.Critical()` dela.
 
+### D15. Erro cru: o caminho sobe do filho para o pai (item 4 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**: o filho não conhece o pai.
+1. A regra que falha cria um **erro cru** (tipo interno): código, valor, argumentos, `EnsureMessage` ou texto, gravidade
+   e caminho **relativo** ao ramo. Nada é formatado.
+2. Ao sair de um ramo com erros, o pai acrescenta o seu trecho ao caminho deles: `.Nome` → `[1].Nome` →
+   `.Itens[1].Nome`.
+3. `.Critical()`, `.WithMessage()` e `.At()` trocam o último erro cru. O `struct` guarda se a última regra falhou; se ela
+   passou ou foi pulada, o modificador não faz nada.
+4. No fim do `That`, cada erro cru vira `EnsureError`, com o caminho completo e a mensagem formatada.
+
+As opções herdadas (`Critical`, `Sensitive`, `NoPath`, cultura) descem para o filho por valor; só o caminho, que tem
+profundidade livre, sobe.
+
+Protótipo medido no .NET 10 (Release, `GC.GetAllocatedBytesForCurrentThread()`, já aquecido), caminho válido:
+
+| Cadeia | Alocação |
+|---|---|
+| `NotNull().MaxLength(100)` | 0 B |
+| `MaxLength(5).WithMessage("texto").Critical()` | 0 B |
+| `In(["SP", "RJ"])` com `params ReadOnlySpan<T>` | 0 B |
+| `Must(...).At(...)`, sem contar a criação da mensagem | 0 B |
+| `Member` → `Member` → `Each` (sobre `List<T>`) → `Member` | 0 B |
+| `new LiteralMessage("x")` (simulado) | 24 B |
+
+Não medidos: a herança das opções e o `Each` sobre outras coleções (o enumerador pode alocar; a spec aceita).
+
+Cuidados na implementação:
+- Uma lambda que captura parâmetros aloca a closure já na **entrada** do método, mesmo se o erro não acontece. O código
+  de erro que captura fica num método separado.
+- `In` recebe `ReadOnlySpan<T>`, para a expressão de coleção não alocar.
+
+**Alternativas descartadas**
+- `ref struct` com campo `ref` para o pai: não compila (`CS9050`, um campo `ref` não aponta para um `ref struct`).
+- Contexto do pai numa classe: aloca a cada `Member`, mesmo no caminho válido.
+
+### D16. Mensagem do `Must` só como `EnsureMessage` (itens 4 e 11 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**: o `Must` recebe só `EnsureMessage`, sem sobrecarga de `string` nem conversão implícita. Um
+açúcar sintático para reduzir a verbosidade será avaliado depois; acrescentá-lo não quebra ninguém.
+
+Consequência: `new LiteralMessage(...)` ou `new LocalizedMessage(...)` dentro da chamada aloca também no caminho válido
+(24 B no protótipo). É alocação do código do usuário, aceita na spec; quem precisa evitá-la guarda a mensagem num campo
+`static readonly`.
+
+**Alternativa descartada (por ora)**: sobrecarga `Must(predicado, code, string)`, como no `WithMessage(string)`.
+
+### D17. Analisador para retorno descartado (item 5 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**: como cada chamada devolve um `struct` novo (D6), descartar o retorno perde os erros em
+silêncio. Um analisador Roslyn (`src/Ensurance.Analyzers`, `netstandard2.0`), distribuído **no mesmo pacote NuGet**, gera
+o erro `ENS001`. Ele olha as instruções de expressão cujo tipo é da família `Ensuring`, `Rules` ou `EnsureResult<T>`;
+por isso cobre também as regras do dev e os métodos dele que devolvem `EnsureResult<T>` (`Cpf.Create(x);`). Não é
+dependência em execução. Ainda sem protótipo.
+
+**Alternativas descartadas**
+- Só documentar: um valor inválido passaria como válido, sem aviso.
+- Coletor mutável compartilhado: contraria a regra F4 e aloca no caminho válido.
+
+### D18. Isolamento do registro global nos testes (item 7 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**: os testes que chamam `EnsureMessages.AddJson` ficam numa coleção do xUnit com
+`DisableParallelization = true`, que não roda junto com as outras. No fim de cada teste, o registro volta ao que era:
+como ele é imutável, basta guardar a referência e devolvê-la, por um membro `internal` visível só a `Ensurance.Tests`
+(`InternalsVisibleTo`). A API pública continua sem `Reset`.
+
+**Alternativas descartadas**
+- Registro por contexto (`AsyncLocal`): põe na produção um mecanismo que só serve aos testes.
+- Chaves e culturas próprias por teste: não serve para os cenários que trocam uma mensagem padrão.
+
 ## Risks / Trade-offs
 
 - [Seletor profundo contorna a proteção de null: `x => x.Entrega.Cep` com `Entrega = null` lança
@@ -364,6 +434,8 @@ alcança todos os `That` e cancela a cadeia.
   `Regex` próprio nesses casos; o limite do cache fica para a implementação.
 - [D6: `struct`s grandes copiados a cada regra da cadeia custam CPU] → manter os `struct`s pequenos (valor + referências);
   medir no benchmark e, se preciso, passar por `in`/`ref`.
+- [D15: a mensagem é formatada no fim do `That`; um objeto mutável alterado entre a falha e o fim do `That` aparece já
+  alterado no `{Value}`] → caso raro, aceito.
 - [D6: o teste de alocação pode ficar instável por causa do JIT na primeira execução] → aquecer antes de medir.
 - [Formatação do código muda o path] → a normalização remove espaços e operadores de null; comentários dentro do
   seletor não são tratados (caso raro, aceito).

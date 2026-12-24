@@ -203,7 +203,7 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
        Fallback (**decidido**): chave por chave: cultura exata → culturas pai (.NET) → mesma língua embutida
        (`pt-*` → `pt-BR`, `es-*` → `es-ES`, `zh-*` → `zh-Hans`, `en-*` → `en-US`) → `en-US`. Uma tabela parcial do
        usuário continua tendo as mensagens padrão pelo fallback.
-       Formatação (**decidido**): na **criação do erro**, com a cultura daquele momento; o `Message` já sai como `string`
+       Formatação (**decidido**; revisto em 2026-12-24, design D15): no **fim do `That`** em que a regra falhou, com a cultura daquele momento; o `Message` já sai como `string`
        pronta. É simples, serializável e não exige guardar argumentos nem o valor tentado.
     4. Tradução do `WithMessage`. **Decidido**:
        - `LocalizedMessage` carrega a chave e, opcionalmente, a **própria tabela/fonte de mensagens**, que pode vir de

@@ -170,7 +170,7 @@ anulável, porque nenhum passo roda sobre null. Uma regra personalizada MUST pod
 antes e depois do `NotNull()`.
 
 #### Scenario: Predicado recebe o tipo não anulável
-- **WHEN** o dev escreve `entrada.Ensure().That(x => x.Must(v => v.Length > 0, code: "C", message: "m"))` com `entrada` do tipo `string?`
+- **WHEN** o dev escreve `entrada.Ensure().That(x => x.Must(v => v.Length > 0, code: "C", message: new LiteralMessage("m")))` com `entrada` do tipo `string?`
 - **THEN** o lambda `v => v.Length > 0` compila sem warning de nullability (`v` é `string`)
 
 #### Scenario: Regra personalizada escrita uma vez
@@ -287,7 +287,7 @@ copiar esse `Path`, salvo se o ramo tiver `o.Name(...)`. O seletor do `.At()` MU
 usado. `.At()` MUST estar disponível somente logo depois de um `Must`.
 
 #### Scenario: Erro ligado ao campo
-- **GIVEN** `periodo.Ensure().That(p => p.NotNull().Must(x => x.Fim > x.Inicio, code: "Periodo.Ordem", message: "fim antes do início").At(x => x.Fim))` com `Fim < Inicio`
+- **GIVEN** `periodo.Ensure().That(p => p.NotNull().Must(x => x.Fim > x.Inicio, code: "Periodo.Ordem", message: new LiteralMessage("fim antes do início")).At(x => x.Fim))` com `Fim < Inicio`
 - **WHEN** a validação roda
 - **THEN** o erro tem `Path = "periodo.Fim"` e `Name = "periodo.Fim"`
 
@@ -384,13 +384,34 @@ alocar memória no heap quando o valor é válido. O `ToResult()` MAY alocar só
 
 ### Requirement: Alocação só no erro
 Com `Member` e `Each`, as únicas alocações permitidas no caminho válido MUST ser as do próprio código do usuário
-(closures que capturam variáveis, o enumerador de um `IEnumerable`). A lista de erros, o `Path` e a formatação das
+(closures que capturam variáveis, o enumerador de um `IEnumerable`, um `new LiteralMessage(...)` na chamada). A lista de erros, o `Path` e a formatação das
 mensagens MUST ser criados somente quando há erro.
 
 #### Scenario: Erro aloca só quando acontece
 - **GIVEN** a mesma cadeia com `nome = null` e `ToResult()`
 - **WHEN** a validação roda
 - **THEN** o resultado é inválido, com o `Path` e a mensagem montados (a alocação acontece só neste caminho)
+
+### Requirement: Retorno descartado não compila
+O pacote SHALL trazer um analisador que gera o erro de compilação `ENS001` quando o retorno de uma expressão do tipo
+cadeia (`Ensuring`, inclusive depois de `Combine`), regras (`Rules`) ou resultado (`EnsureResult<T>`) é descartado. Um
+descarte explícito (`_ = ...`) MUST ser aceito. O `GetOrThrow()` MUST NOT ser acusado.
+
+#### Scenario: Regra descartada dentro do lambda
+- **WHEN** o dev escreve `nome.Ensure().That(x => { x.MaxLength(3); return x.Filled(); })`
+- **THEN** o analisador gera o erro `ENS001` em `x.MaxLength(3)`
+
+#### Scenario: Cadeia descartada
+- **WHEN** o dev escreve `var e = nome.Ensure(); e.That(x => x.Filled()); e.GetOrThrow();`
+- **THEN** o analisador gera o erro `ENS001` só em `e.That(x => x.Filled())`
+
+#### Scenario: Resultado descartado
+- **WHEN** o dev escreve `nome.Ensure().That(x => x.Filled()).ToResult();` como instrução
+- **THEN** o analisador gera o erro `ENS001`
+
+#### Scenario: Descarte explícito
+- **WHEN** o dev escreve `_ = nome.Ensure().That(x => x.Filled()).ToResult();`
+- **THEN** o analisador não gera nenhum diagnóstico
 
 ### Requirement: Código do usuário sempre sobe
 Uma exceção lançada por qualquer delegate do usuário (seletor de `Member`, predicado de `When` ou `Must`, transformação

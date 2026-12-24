@@ -366,6 +366,10 @@ O catálogo SHALL incluir `Must(predicado, code, message)`, em que `message` é 
 - **WHEN** ela falha
 - **THEN** o erro tem `Code = "Cpf"` e `Message = "Documento não é um CPF válido"`
 
+#### Scenario: Mensagem como string
+- **WHEN** o dev escreve `x.Must(v => v.Length > 0, code: "C", message: "texto")`
+- **THEN** o código não compila (a mensagem é sempre uma `EnsureMessage`)
+
 #### Scenario: Mensagem nula
 - **WHEN** um `Must` é declarado com `message: null`
 - **THEN** a biblioteca lança `ArgumentNullException` na declaração

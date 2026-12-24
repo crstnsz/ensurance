@@ -7,18 +7,20 @@
 **Atualizado em**: 2026-12-24
 
 ## Estado
-- Specs, design (D1–D14) e tasks escritos; `openspec validate add-core-ensure-api --strict` passa.
+- Specs, design (D1–D18) e tasks escritos; `openspec validate add-core-ensure-api --strict` passa.
 - Nenhuma task implementada.
 - Ambiente pronto: ciclo com fase REFATORAR, regras de código, validador independente (agente só leitura, Sonnet),
   commit por task, uma task por sessão, leitura por índice e arquivos do ciclo protegidos por estado.
 
 ## Próxima ação
-Resolver as decisões de `review-2026-12-23.md` (seção "Plano"), uma por vez. Os itens 1 a 3
-estão resolvidos (design D11 a D14). Próximo: item 4, protótipo de alocação (com o item 5, retorno descartado). Os itens **6** (ordem das tasks) e **7** (estado global nos testes) precisam estar
-resolvidos antes da task 1.1, senão o ciclo trava.
+Os itens 1 a 7 e o 11 de `review-2026-12-23.md` estão resolvidos (design D11 a D18 e `tasks.md` reordenado). Faltam as
+ambiguidades (B: 8–10 e 12–17) e os pontos cegos (C: 18–25), e depois as correções mecânicas (D). Antes da task 1.1,
+resolver ao menos o **19** (AOT/trimming, que muda o `Directory.Build.props`) e o **20** (`T` genérico sem restrição,
+que muda as entradas `Ensure()`).
 
 ## Pendências
-- Revisão de 2026-12-23: itens 4–25 e textos desatualizados (seção D).
+- Açúcar sintático para a mensagem do `Must` (design D16): avaliar depois do núcleo pronto.
+- Revisão de 2026-12-23: itens 8–10 e 12–25 e textos desatualizados (seção D).
 - Ambiente: revisar o peso do ciclo depois das 3–4 primeiras tasks (pelos pareceres); hook de parada que força uma
   volta extra quando a skill manda parar; permissões do `openspec`; verificação de formatação depois da task 1.1.
 - Cabeçalho de `.claude/ciclo/regras-de-codigo.md` ainda diz "Rascunho": o usuário troca para "Vigente" ao terminar

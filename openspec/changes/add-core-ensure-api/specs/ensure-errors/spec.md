@@ -10,7 +10,7 @@ proteção de dados sensíveis.
 
 ### Requirement: Modelo de erro
 Cada erro SHALL expor `Name`, `Path`, `Message`, `Code` e `IsCritical`. O erro MUST NOT carregar o valor tentado. O
-`Message` MUST sair pronto, como `string`, no momento em que o erro é criado.
+`Message` MUST sair pronto, como `string`: ele é formatado no fim do `That` em que a regra falhou.
 
 #### Scenario: Campos do erro
 - **GIVEN** `nome = ""` e `nome.Ensure().That(n => n.Filled())`
@@ -72,6 +72,16 @@ Regras críticas por natureza (`NotNull`) MUST aceitar `WithMessage`; só a grav
 - **GIVEN** `x.NotNull().WithMessage("Cliente obrigatório")` com null
 - **WHEN** a regra falha
 - **THEN** a mensagem é `"Cliente obrigatório"` e o erro continua crítico
+
+### Requirement: Mensagem produzida uma vez
+A mensagem de um erro MUST ser produzida uma única vez, no fim do `That`, já com os modificadores aplicados
+(`.WithMessage()`, `.Critical()`, `.At()`). Uma mensagem substituída por `WithMessage` MUST NOT ser produzida, e a de uma
+regra aprovada também não.
+
+#### Scenario: Mensagem substituída não é produzida
+- **GIVEN** um `Must` que falha, com uma `EnsureMessage` do dev que lança `InvalidOperationException`, seguido de `.WithMessage("texto")`
+- **WHEN** a validação roda
+- **THEN** não há exceção, e a mensagem do erro é `"texto"`
 
 ### Requirement: Tipos de mensagem
 As mensagens personalizadas SHALL ser representadas pelo tipo base público e **aberto** `EnsureMessage`, que devolve o
