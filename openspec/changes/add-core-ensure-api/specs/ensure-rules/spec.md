@@ -38,6 +38,37 @@ também para os tipos-valor anuláveis (`int?`, `bool?`, `DateTime?`, enums anul
 - **WHEN** o resultado é obtido
 - **THEN** o resultado é válido
 
+### Requirement: Argumentos inválidos lançam exceção
+Um argumento inválido numa regra (tamanho negativo, mínimo maior que o máximo, escala maior que a precisão, argumento
+obrigatório null) é erro de quem escreveu a regra: ela MUST lançar a exceção de argumento padrão do .NET sempre que é
+chamada, mesmo que o valor seja null ou que um crítico anterior a fizesse ser pulada. Ele MUST NOT virar erro de
+validação.
+
+#### Scenario: Argumento inválido com valor null
+- **GIVEN** `string? apelido = null` e `apelido.Ensure().That(a => a.MinLength(-1))`
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentOutOfRangeException` sobe, e não há erro de validação
+
+#### Scenario: Argumento inválido depois de um crítico
+- **GIVEN** `string? nome = null` e `nome.Ensure().That(n => n.NotNull().MaxLength(-1))`
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentOutOfRangeException` sobe
+
+#### Scenario: Lista null no In
+- **GIVEN** `string[]? ufs = null`, `uf = "SP"` e `x.In(ufs!)`
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe (o array null não é tratado como lista vazia)
+
+#### Scenario: Intervalo invertido
+- **GIVEN** `idade = 5` e `x.InRange(10, 1)`
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentException` sobe, e não existe o erro `Ensure.InRange`
+
+#### Scenario: Escala maior que a precisão
+- **GIVEN** `valor = 1m` e `x.PrecisionScale(4, 5)`
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentException` sobe
+
 ### Requirement: Gravidade das regras
 `NotNull` SHALL ser a única regra embutida crítica por natureza; a sua gravidade MUST NOT ser rebaixada. Todas as demais
 regras embutidas SHALL ser normais por padrão e MUST poder ser marcadas como críticas na chamada com `.Critical()`.

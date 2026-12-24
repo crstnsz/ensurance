@@ -1,6 +1,6 @@
 # Design
 
-> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D18 decididos.
+> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D21 decididos.
 
 ## Context
 
@@ -412,6 +412,47 @@ como ele é imutável, basta guardar a referência e devolvê-la, por um membro 
 **Alternativas descartadas**
 - Registro por contexto (`AsyncLocal`): põe na produção um mecanismo que só serve aos testes.
 - Chaves e culturas próprias por teste: não serve para os cenários que trocam uma mensagem padrão.
+
+### D19. Compatível com AOT e trimming (item 19 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**: `src/Ensurance` declara `IsAotCompatible=true` desde a task 1.1. Isso liga os analisadores de
+AOT e de trimming, e, com warnings como erro, código incompatível não compila. As tabelas de mensagens são lidas com
+`JsonDocument`, não com o `JsonSerializer` por reflexão (avisos `IL2026`/`IL3050`).
+
+Verificado no .NET 10 com `PublishAot` (peças isoladas, sem avisos, executadas em binário nativo): máscara de `[Flags]`
+com `Enum.GetValues<T>`, `Enum.TryParse<T>`, `INumber<T>`, `Regex` com `NonBacktracking` e `JsonDocument`.
+
+**Alternativas descartadas**
+- Declarar só depois da v1: um uso de reflexão que entrasse antes obrigaria a reescrever.
+- Publicar um binário nativo na suíte de testes: exige compilador C e deixa a suíte lenta; pode entrar num CI.
+
+### D20. `Ensure()` num `T` genérico sem restrição (item 20 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**: não suportado na v1. Todo tipo concreto funciona; a limitação só existe dentro de um método
+genérico, onde `valor.Ensure()` sobre um `T` sem restrição não compila (`CS0452`). O dev acrescenta `where T : class` ou
+`where T : struct` (duas versões, se precisar das duas). Pode ser acrescentado depois.
+
+Verificado no .NET 10: uma quarta entrada sem restrição, em classe separada, torna ambíguas as chamadas com `int` e
+`int?` (`CS0121`). Na mesma classe das outras três, com `[OverloadResolutionPriority(-1)]` e parâmetros opcionais
+fictícios para diferenciar as assinaturas, compila e funciona.
+
+**Alternativa descartada (por ora)**: essa quarta entrada. Os parâmetros fictícios aparecem na API pública, e o `Modify`
+e o `GetOrThrow()` também precisariam de versões sem restrição (não testado).
+
+### D21. Argumentos inválidos nas regras (item 10 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**: a regra confere os seus argumentos na entrada, antes de olhar o valor ou um crítico anterior, e
+lança a exceção de argumento padrão do .NET. É o mesmo comportamento do `Must` (`message: null`) e do `Matches` (padrão
+não suportado). Limite natural: se o lambda não executa (`Member` sobre pai null, `When` falso, `Each` vazio), nada é
+conferido.
+
+O `In` tem três sobrecargas: `ReadOnlySpan<T>` (para `In(["SP", "RJ"])` não alocar), `T[]` e `IEnumerable<T>`. Verificado
+no .NET 10: sem a de `T[]`, um array null vira um span vazio e o erro passaria despercebido; com ela, o array
+null chega como null, e a expressão de coleção continua escolhendo o span.
+
+**Alternativas descartadas**
+- Conferir só quando a regra é avaliada: um campo opcional esconderia o erro até alguém preenchê-lo.
+- Virar erro de validação: culparia o usuário final por um bug do código.
 
 ## Risks / Trade-offs
 
