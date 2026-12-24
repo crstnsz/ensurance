@@ -94,6 +94,14 @@ LocalizedMessage).
 - **WHEN** a regra falha
 - **THEN** a mensagem é `"Informe o nome"`
 
+### Requirement: Contrato da EnsureMessage
+`EnsureMessage` SHALL ser uma classe abstrata com um único método abstrato, `string GetTemplate(CultureInfo culture)`.
+
+#### Scenario: Cultura recebida
+- **GIVEN** `CurrentUICulture = es-ES` e uma `EnsureMessage` do dev que devolve `culture.Name`
+- **WHEN** a regra falha com ela no `WithMessage`
+- **THEN** a mensagem é `"es-ES"`
+
 ### Requirement: Mensagem própria do dev
 O dev MAY criar a sua própria implementação de `EnsureMessage` (por exemplo, para traduzir de outra fonte). O template
 devolvido MUST passar pela mesma resolução de placeholders. Ela é código do usuário: uma exceção lançada nela MUST
@@ -142,7 +150,7 @@ campo `Path` do erro. Um placeholder vazio MUST ser substituído por texto vazio
 - **THEN** a mensagem é `"CEP (input.Cep) inválido"`
 
 #### Scenario: Nome vazio por NoPath
-- **GIVEN** `CurrentUICulture = pt-BR`, `EnsureMessages.AddJson("pt-BR", """{ "Ensure.NotNull": "{Name} é obrigatório" }""")` e `.Member(x => x.Cep, c => c.NotNull(), o => o.NoPath(Scope.Branch))` com `Cep = null`
+- **GIVEN** `CurrentUICulture = pt-BR`, `MessageCatalog.AddJson("pt-BR", """{ "Ensure.NotNull": "{Name} é obrigatório" }""")` e `.Member(x => x.Cep, c => c.NotNull(), o => o.NoPath(Scope.Branch))` com `Cep = null`
 - **WHEN** a regra falha
 - **THEN** a mensagem é `" é obrigatório"`, sem ajuste (para evitar, informe `o.Name(...)` junto com o `NoPath`)
 
@@ -215,16 +223,26 @@ chave por chave, nesta ordem: cultura exata → culturas pai (.NET) → cultura 
 - **THEN** a mensagem vem da tabela `en-US`
 
 #### Scenario: Tabela parcial do usuário
-- **GIVEN** `EnsureMessages.AddJson("fr-FR", ...)` só com `Ensure.Filled`
+- **GIVEN** `MessageCatalog.AddJson("fr-FR", ...)` só com `Ensure.Filled`
 - **WHEN** `Ensure.MaxLength` falha com `CurrentUICulture = fr-FR`
 - **THEN** a mensagem vem da tabela `en-US`
 
+### Requirement: Globalização invariante
+Com a cultura invariante (comum em containers), a mensagem MUST sair em `en-US`, com números e datas na formatação
+invariante. A busca nas tabelas MUST usar o nome da cultura, sem criar um `CultureInfo`. Um `o.Culture(...)` com uma
+cultura que o ambiente não suporta MUST deixar a `CultureNotFoundException` subir.
+
+#### Scenario: Cultura invariante
+- **GIVEN** `CurrentUICulture = CultureInfo.InvariantCulture` e `x.Max(1500.5m)` falhando
+- **WHEN** a mensagem é produzida
+- **THEN** ela vem da tabela `en-US` e contém `"1500.5"`
+
 ### Requirement: Tabelas do usuário
-`EnsureMessages.AddJson(cultura, json)` SHALL registrar uma tabela no registro global. Registrar uma cultura já existente
+`MessageCatalog.AddJson(cultura, json)` SHALL registrar uma tabela no registro global. Registrar uma cultura já existente
 MUST mesclar chave por chave, e a chave do usuário MUST prevalecer.
 
 #### Scenario: Sobrescrever uma mensagem padrão
-- **GIVEN** `EnsureMessages.AddJson("pt-BR", """{ "Ensure.NotNull": "{Name} não pode faltar" }""")`
+- **GIVEN** `MessageCatalog.AddJson("pt-BR", """{ "Ensure.NotNull": "{Name} não pode faltar" }""")`
 - **WHEN** `cliente.Ensure(o => o.Name("Cliente")).That(c => c.NotNull())` falha em pt-BR
 - **THEN** a mensagem é `"Cliente não pode faltar"`
 - **AND** sem `o.Name(...)`, a mensagem é `"cliente não pode faltar"` (o nome é o caminho)
@@ -245,25 +263,31 @@ O JSON do `AddJson` MUST ser um objeto plano de chave → texto. Um JSON inváli
 fazer o próprio `AddJson` lançar uma exceção, e o registro MUST ficar inalterado (nada da tabela inválida é aplicado).
 
 #### Scenario: JSON inválido
-- **WHEN** o dev chama `EnsureMessages.AddJson("pt-BR", "{ inválido")`
+- **WHEN** o dev chama `MessageCatalog.AddJson("pt-BR", "{ inválido")`
 - **THEN** o `AddJson` lança uma exceção, e as mensagens pt-BR continuam as de antes
 
 #### Scenario: Valor que não é texto
-- **WHEN** o dev chama `EnsureMessages.AddJson("pt-BR", """{ "a.b": "ok", "c.d": 42 }""")`
+- **WHEN** o dev chama `MessageCatalog.AddJson("pt-BR", """{ "a.b": "ok", "c.d": 42 }""")`
 - **THEN** o `AddJson` lança uma exceção, e nem a chave `a.b` é registrada
 
 ### Requirement: LocalizedMessage
 `LocalizedMessage(Key, Source = null)` SHALL representar uma mensagem traduzível. Sem `Source`, a chave MUST ser buscada no
-registro global. Com `Source` (`IMessageSource`), a busca MUST ser feita **somente** nela, com a mesma cadeia de culturas.
+registro global. Com `Source` (`IMessageSource`), a busca MUST ser feita **somente** nela, na cultura exata e depois nas
+culturas pai (`pt-PT` → `pt`), sem cair em `pt-BR` nem em `en-US`.
 Se a chave não for encontrada, a mensagem MUST ser a própria chave.
 
 #### Scenario: Registro global
-- **GIVEN** `EnsureMessages.AddJson("pt-BR", """{ "cliente.nome.longo": "Nome longo demais" }""")`
+- **GIVEN** `MessageCatalog.AddJson("pt-BR", """{ "cliente.nome.longo": "Nome longo demais" }""")`
 - **WHEN** `.MaxLength(100).WithMessage(new LocalizedMessage("cliente.nome.longo"))` falha em pt-BR
 - **THEN** a mensagem é `"Nome longo demais"`
 
 #### Scenario: Fonte própria substitui o registro global
 - **GIVEN** uma `IMessageSource` própria sem a chave `cliente.nome.longo`, mas o registro global com ela
+- **WHEN** a regra falha com `new LocalizedMessage("cliente.nome.longo", fonte)`
+- **THEN** a mensagem é `"cliente.nome.longo"`
+
+#### Scenario: Fonte própria só na cultura pai
+- **GIVEN** `CurrentUICulture = pt-PT` e uma `IMessageSource` que só tem a chave em `pt-BR` e em `en-US`
 - **WHEN** a regra falha com `new LocalizedMessage("cliente.nome.longo", fonte)`
 - **THEN** a mensagem é `"cliente.nome.longo"`
 

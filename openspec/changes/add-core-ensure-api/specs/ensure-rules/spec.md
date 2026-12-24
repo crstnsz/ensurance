@@ -24,6 +24,31 @@ padrão da cultura vigente. Os argumentos da regra MUST estar disponíveis como 
 - **WHEN** a regra falha
 - **THEN** a mensagem contém "no máximo 30 caracteres"
 
+### Requirement: Nome dos placeholders das regras
+O placeholder de um argumento MUST ser o nome do parâmetro da regra com a inicial maiúscula (`expected` → `{Expected}`).
+Comparadores, `StringComparison` e opções booleanas não viram placeholder. Os nomes são contrato público: `min`, `max`,
+`limit` (`GreaterThan`, `LessThan`), `length`, `count`, `expected`, `unexpected`, `prefix`, `suffix`, `pattern`,
+`values`, `precision`, `scale`, `flag` e `scheme`.
+
+#### Scenario: Placeholder do Equal
+- **GIVEN** `s = "a"` e `x.Equal("b").WithMessage("esperado {Expected}")`
+- **WHEN** a regra falha
+- **THEN** a mensagem é `"esperado b"`
+
+#### Scenario: Placeholder do In
+- **GIVEN** `uf = "XX"` e `x.In(["SP", "RJ"]).WithMessage("use {Values}")`
+- **WHEN** a regra falha
+- **THEN** a mensagem é `"use SP, RJ"`
+
+### Requirement: Um código por nome de regra
+O código MUST depender só do nome da regra: `Empty`, `NotEmpty`, `Contains` e `DoesNotContain` têm o mesmo código em
+string e em coleção, e a mensagem padrão MUST servir aos dois casos.
+
+#### Scenario: Mesmo código em string e coleção
+- **GIVEN** `nome = ""` e `itens = []`, cada um com `x.NotEmpty()`
+- **WHEN** as duas validações rodam
+- **THEN** os dois erros têm `Code = "Ensure.NotEmpty"`
+
 ### Requirement: Regras ignoram null
 Toda regra embutida, exceto `NotNull` e `Filled`, MUST ser ignorada (considerada aprovada) quando o valor atual é null. Isso vale
 também para os tipos-valor anuláveis (`int?`, `bool?`, `DateTime?`, enums anuláveis).
@@ -148,9 +173,23 @@ implementa `INumber<T>`, e os seus anuláveis), SHALL incluir também `Zero()`, 
 - **WHEN** a validação roda
 - **THEN** existe o erro `Ensure.Min`, com a data formatada na cultura da mensagem
 
+### Requirement: Comparação não se aplica a string
+Sobre `string`, as regras de comparação (`Min`, `Max`, `GreaterThan`, `LessThan`, `InRange`, `InRangeExclusive`) MUST NOT
+compilar, com um erro que indica a regra equivalente da família `Length`: a ordem de textos depende da cultura.
+
+#### Scenario: InRange em string bloqueado
+- **WHEN** o dev escreve `nome.Ensure().That(x => x.InRange("a", "f"))` com `nome` do tipo `string`
+- **THEN** o código não compila (`CS0619`)
+
 ### Requirement: Regra de precisão decimal
 O catálogo SHALL incluir `PrecisionScale(precision, scale, ignoreTrailingZeros)` para `decimal`, falhando quando o
-valor tem mais dígitos no total do que `precision` ou mais casas decimais do que `scale`.
+valor tem mais dígitos no total do que `precision` ou mais casas decimais do que `scale`. A contagem MUST ser a do SQL
+Server: o zero antes da vírgula não conta, e os zeros depois dela contam (`0.001m` tem precisão 3 e escala 3).
+
+#### Scenario: Zeros depois da vírgula contam
+- **GIVEN** `valor = 0.001m` e `x.PrecisionScale(2, 3, ignoreTrailingZeros: false)`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.PrecisionScale`
 
 #### Scenario: Casas decimais demais
 - **GIVEN** `valor = 12.345m` e `x.PrecisionScale(4, 2, ignoreTrailingZeros: false)`
@@ -269,8 +308,18 @@ subir (código do usuário).
 
 ### Requirement: Regras de string: formatos
 O catálogo SHALL incluir `Email()` (verificação simples: um `@` que não está no início nem no fim), `CreditCard()`
-(dígitos, com espaços e hífens aceitos, validados pelo algoritmo de Luhn) e `EnumName<TEnum>(ignoreCase)` (o texto é
-o nome de um membro do enum).
+(de 12 a 19 dígitos, com espaços e hífens aceitos, validados pelo algoritmo de Luhn) e `EnumName<TEnum>(ignoreCase)` (o
+texto é o nome de um único membro do enum; números e listas de nomes falham).
+
+#### Scenario: CreditCard sem dígitos
+- **GIVEN** `numero = " - "` e `x.CreditCard()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.CreditCard`
+
+#### Scenario: EnumName com número
+- **GIVEN** `tipo = "1"`, `x.EnumName<TipoPessoa>(ignoreCase: true)` e existe um membro de valor 1
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.EnumName`
 
 #### Scenario: Email simples
 - **GIVEN** `email = "fulano@"` e `x.Email()`
@@ -314,7 +363,7 @@ erro que indica a regra equivalente da família `Length`.
 
 #### Scenario: Família Count bloqueada em string
 - **WHEN** o dev escreve `nome.Ensure().That(x => x.MinCount(2))` com `nome` do tipo `string`
-- **THEN** o código não compila, com um erro que indica a regra equivalente (`MinLength`)
+- **THEN** o código não compila (`CS0619`), com um erro que indica a regra equivalente (`MinLength`)
 
 ### Requirement: Regras de pertinência
 Para qualquer tipo, o catálogo SHALL incluir `In(colecao)` e `NotIn(colecao)`, que verificam se o valor pertence (ou
@@ -328,7 +377,13 @@ não) à coleção informada, com sobrecarga de `IEqualityComparer<T>`.
 ### Requirement: Regras de enum
 Para enums (e enums anuláveis), o catálogo SHALL incluir `Defined()` (o valor é um membro definido),
 `HasFlag(flag)` e `DoesNotHaveFlag(flag)`. Num enum marcado com `[Flags]`, `Defined()` MUST aceitar qualquer combinação
-de membros definidos (inclusive o `0`, se definido) e MUST falhar se houver algum bit que não pertence a nenhum membro.
+de membros definidos e MUST falhar se houver algum bit que não pertence a nenhum membro. O valor `0` só é aceito se
+houver um membro `0`.
+
+#### Scenario: Zero sem membro zero
+- **GIVEN** `[Flags] enum Canal { Email = 1, Sms = 2 }`, `canal = (Canal)0` e `x.Defined()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Defined`
 
 #### Scenario: Combinação de flags
 - **GIVEN** `[Flags] enum Acesso { Nenhum = 0, Leitura = 1, Escrita = 2 }`, `acesso = Acesso.Leitura | Acesso.Escrita` e `x.Defined()`
@@ -356,7 +411,8 @@ Para `float` e `double` (e anuláveis), o catálogo SHALL incluir `NotNaN()` e `
 ### Requirement: Regras de data e hora
 Para `DateTime`, `DateTimeOffset`, `DateOnly` e `TimeOnly` (e anuláveis), o catálogo SHALL incluir `GreaterThan(v)`,
 `LessThan(v)`, `Min(v)`, `Max(v)`, `InRange(min, max)` e `InRangeExclusive(min, max)`. Para `DateTime`, SHALL incluir
-também `KindSpecified()` e `KindUnspecified()`, que verificam o `DateTime.Kind`.
+também `KindSpecified()` e `KindUnspecified()`, que verificam o `DateTime.Kind`. A comparação de `DateTime` MUST ser a do
+.NET, sem converter valores com `Kind` diferentes.
 
 #### Scenario: Data no intervalo
 - **GIVEN** `entrega = new DateOnly(2026, 12, 25)` e `x.InRange(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 20))`
@@ -379,7 +435,19 @@ também `KindSpecified()` e `KindUnspecified()`, que verificam o `DateTime.Kind`
 - **THEN** existe o erro `Ensure.KindSpecified`
 
 ### Requirement: Regras de URI
-Para `Uri`, o catálogo SHALL incluir `Absolute()`, `Relative()`, `Scheme(s)`, `NotScheme(s)`, `Http()` e `Https()`.
+Para `Uri`, o catálogo SHALL incluir `Absolute()`, `Relative()`, `Scheme(s)`, `NotScheme(s)`, `Http()` (aceita `http` e
+`https`) e `Https()` (só `https`). Uma URI relativa não tem esquema: `Scheme`, `Http` e `Https` MUST falhar sobre ela,
+sem lançar exceção.
+
+#### Scenario: Http aceita https
+- **GIVEN** `url = new Uri("https://exemplo.com")` e `x.Http()`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido
+
+#### Scenario: URI relativa
+- **GIVEN** `url = new Uri("/a", UriKind.Relative)` e `x.Https()`
+- **WHEN** a validação roda
+- **THEN** existe o erro `Ensure.Https`, sem `InvalidOperationException`
 
 #### Scenario: Exige HTTPS
 - **GIVEN** `url = new Uri("http://exemplo.com")` e `x.Https()`

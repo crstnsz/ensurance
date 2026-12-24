@@ -458,6 +458,11 @@ ramo e todos os descendentes) ou `Scope.Disabled` (desliga). Em `Sensitive` e `N
 - **WHEN** o dev escreve `o => o.Sensitive()` sem escopo
 - **THEN** o código não compila
 
+#### Scenario: Critical explícito vence o Disabled
+- **GIVEN** `.Member(x => x.Nome, n => n.MinLength(3).Critical().Matches(@"\A\d+\z"), o => o.Critical(Scope.Disabled))` com `Nome = "ab"`
+- **WHEN** a validação roda
+- **THEN** existe só o erro `Ensure.MinLength`, crítico (o `.Critical()` da regra é a decisão mais próxima)
+
 #### Scenario: Critical desligado não rebaixa o NotNull
 - **GIVEN** um pai com `o.Critical(Scope.Subtree)` e o filho `.Member(x => x.Nome, n => n.NotNull().MinLength(3), o => o.Critical(Scope.Disabled))` com `Nome = null`
 - **WHEN** a validação roda
@@ -470,7 +475,7 @@ vão no lambda de opções.
 
 #### Scenario: Critical depois de Member
 - **WHEN** o dev escreve `.Member(x => x.Nome, n => n.Filled()).Critical()`
-- **THEN** o código não compila
+- **THEN** o código não compila (`CS1929`)
 
 #### Scenario: WithMessage depois de Each
 - **WHEN** o dev escreve `.Each(i => i.Positive()).WithMessage("x")`

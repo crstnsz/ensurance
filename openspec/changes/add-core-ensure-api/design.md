@@ -1,6 +1,6 @@
 # Design
 
-> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D21 decididos.
+> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D22 decididos.
 
 ## Context
 
@@ -44,7 +44,8 @@ Comportamento verificado no .NET 10 (SDK 10.0.400):
 
 Normalização do seletor, feita **só quando há erro** (o texto bruto é guardado; ver Risks):
 1. Remove o modificador `static` e a lista de parâmetros (`x`, `(x)`, `(Foo x)`) até o `=>`; o que sobra é o corpo.
-2. Remove os espaços em branco do corpo.
+2. Remove os espaços em branco só em volta de `.`, `?.` e `!.` (e nas pontas). O resto fica como está: `x.Nome as string`
+   não vira `Nomeasstring`, e literais não mudam (revisto em 2026-12-24, item 24 da revisão).
 3. Se o corpo começa com o parâmetro seguido de um acesso a membro (`.`, `?.`, `!.`), remove o parâmetro e o acesso.
    Senão, usa o corpo inteiro (proposal: `x => Calcula(x)` → `Calcula(x)`).
 4. No restante do corpo, `?.` e `!.` viram `.` (`x => x.Entrega?.Cep` → `Entrega.Cep`).
@@ -86,7 +87,7 @@ bloqueio com `[Obsolete(error: true)]` continua gerando o `CS0619`.
 
 ### D3. Marcador de nullability nas regras (item 16 da revisão)
 
-**Decisão (2026-12-23)**: a classe de regras tem dois parâmetros de tipo, `Rules<T, N>`: `T` é **sempre o tipo não
+**Decisão (2026-12-23)**: a classe de regras tem os parâmetros de tipo `T` e `N` (e `L`, o último passo, do D10): `T` é **sempre o tipo não
 anulável** (`string`, `int`), e `N` é um marcador de nullability (nomes provisórios: `MaybeNull` e `NotNull`, tipos
 sem instância). `NotNull()` e `Filled()` levam de `Rules<T, MaybeNull>` para `Rules<T, NotNull>`; o `That` escolhe a
 sobrecarga pelo tipo devolvido pelo lambda e produz uma cadeia de `T?` ou de `T`.
@@ -94,14 +95,15 @@ sobrecarga pelo tipo devolvido pelo lambda e produz uma cadeia de `T?` ou de `T`
 Protótipo verificado no .NET 10, sem warnings:
 
 ```csharp
-string  a = entrada.Ensure().That(x => x.NotNull().Cpf()).Get();          // string? → string
-int     c = idade.Ensure().That(x => x.NotNull().Positive()).Get();       // int? → int, sem Modify
-string? g = entrada.Ensure().That(x => x.Must(v => v.Length > 0)).Get();  // v é string
+string  a = entrada.Ensure().That(x => x.NotNull().Cpf()).GetOrThrow();      // string? → string
+int     c = idade.Ensure().That(x => x.NotNull().Positive()).GetOrThrow();   // int? → int, sem Modify
+string? g = entrada.Ensure().That(x => x.Must(v => v.Length > 0, code: "C", message: m)).GetOrThrow();  // v é string
 
 // regra do dev escrita uma vez, para string e string?
-public static Rules<string, N> Cpf<N>(this Rules<string, N> r) => r.Must(v => v.Length == 11);
+public static Rules<string, N, Step.Must> Cpf<N, L>(this Rules<string, N, L> r) =>
+    r.Must(v => v.Length == 11, code: "Cpf", message: new LocalizedMessage("empresa.cpf"));
 // regra numérica escrita uma vez, para int, int?, decimal, decimal?...
-public static Rules<T, N> Positive<T, N>(this Rules<T, N> r) where T : struct, INumber<T> => r;
+public static Rules<T, N, Step.Rule> Positive<T, N, L>(this Rules<T, N, L> r) where T : struct, INumber<T>
 ```
 
 Consequências:
@@ -127,7 +129,7 @@ Consequências:
   com o marcador do D3: `Positive<T, N>(this Rules<T, N>) where T : struct, INumber<T>`. Isso cobre `int`, `long`,
   `decimal`, `double`, `Half`, `BigInteger`... e os anuláveis, sem uma sobrecarga por tipo.
 - `Defined()` num enum `[Flags]` aceita qualquer combinação de membros definidos e falha se sobrar algum bit que não
-  pertence a nenhum membro. Implementação: a máscara (OR de todos os membros) é calculada uma vez por tipo de enum e
+  pertence a nenhum membro; o `0` só é aceito se houver um membro `0` (D22). Implementação: a máscara (OR de todos os membros) é calculada uma vez por tipo de enum e
   guardada num cache estático genérico; a regra verifica `(valor & ~máscara) == 0`.
 
 **Alternativa descartada**: `Enum.IsDefined` puro, que rejeita combinações válidas como `Leitura | Escrita`.
@@ -240,7 +242,7 @@ sem aninhamento (`TRest` começa no 8º). Para mais, combina-se resultados já c
 | `EnsureException` | `: ArgumentException` | `Errors` |
 | `EnsureMessage`, `LiteralMessage`, `LocalizedMessage` | classes | mensagens (tipo base aberto) |
 | `IMessageSource` | interface | fonte de mensagens |
-| `EnsureMessages` | `static class` | `AddJson` |
+| `MessageCatalog` | `static class` | `AddJson` |
 
 **Último passo (`L`)**, verificado no .NET 10:
 
@@ -404,7 +406,7 @@ dependência em execução. Ainda sem protótipo.
 
 ### D18. Isolamento do registro global nos testes (item 7 da revisão de 2026-12-23)
 
-**Decisão (2026-12-24)**: os testes que chamam `EnsureMessages.AddJson` ficam numa coleção do xUnit com
+**Decisão (2026-12-24)**: os testes que chamam `MessageCatalog.AddJson` ficam numa coleção do xUnit com
 `DisableParallelization = true`, que não roda junto com as outras. No fim de cada teste, o registro volta ao que era:
 como ele é imutável, basta guardar a referência e devolvê-la, por um membro `internal` visível só a `Ensurance.Tests`
 (`InternalsVisibleTo`). A API pública continua sem `Reset`.
@@ -454,6 +456,31 @@ null chega como null, e a expressão de coleção continua escolhendo o span.
 - Conferir só quando a regra é avaliada: um campo opcional esconderia o erro até alguém preenchê-lo.
 - Virar erro de validação: culparia o usuário final por um bug do código.
 
+### D22. Itens restantes da revisão de 2026-12-23 (8, 9, 12 a 18 e 21 a 25)
+
+**Decisão (2026-12-24)**, aprovada em bloco (requisitos nas specs):
+- **8**: o placeholder é o nome do parâmetro da regra. Renomear um parâmetro, portanto, quebra o contrato.
+- **9**: o código é o nome da regra, igual em string e coleção, com uma mensagem padrão que serve aos dois.
+- **12**: `Combine(valor, regras)` herda a cultura da primeira cadeia; uma cadeia inteira mantém a dela.
+- **13**: `EnsureMessage.GetTemplate(CultureInfo)`; `IMessageSource.TryGet` fica como estava; numa fonte própria, a busca
+  para nas culturas pai.
+- **14**: `Errors` é `IReadOnlyList<EnsureError>`; `ToDictionary()` estende `IEnumerable<EnsureError>`, com chaves ordinais.
+- **15**: todo teste "não compila" confere o código exato do diagnóstico. O cenário que ainda não cita o código recebe-o
+  na task que o implementa.
+- **16**: casos de borda em `ensure-rules`. As regras de comparação sobre string são bloqueadas com
+  `[Obsolete(error: true)]`, como a família `Count` (D2).
+- **17**: o `.Critical()` da regra vence o `o.Critical(Scope.Disabled)`, por ser a decisão mais próxima.
+- **18**: cultura invariante usa os textos `en-US` com formatação invariante.
+- **21**: o `Path` continua sendo o texto do código. Renomear uma variável muda as chaves do `ToDictionary()`; quem expõe
+  erros numa API usa `o.Name(...)`. Nomes automáticos (camelCase, sem a raiz) podem vir depois.
+- **22**: a `EnsureException` sobrescreve `Message`, para não sair o sufixo `(Parameter '...')`. Verificado no .NET 10.
+- **23**: o autor de uma regra a torna crítica com `r.Must(...).Critical()`. Passar argumentos para placeholders numa
+  regra do dev fica para depois da v1.
+- **24**: ver D1 (espaços do seletor).
+- **Nomes**: o registro global se chama `MessageCatalog` (antes `EnsureMessages`, que diferia por uma letra do tipo
+  `EnsureMessage`).
+- **25**: só documentação: o `Sensitive` não alcança o texto de exceções do código do dev (`int.Parse("segredo")`).
+
 ## Risks / Trade-offs
 
 - [Seletor profundo contorna a proteção de null: `x => x.Entrega.Cep` com `Entrega = null` lança
@@ -478,5 +505,5 @@ null chega como null, e a expressão de coleção continua escolhendo o span.
 - [D15: a mensagem é formatada no fim do `That`; um objeto mutável alterado entre a falha e o fim do `That` aparece já
   alterado no `{Value}`] → caso raro, aceito.
 - [D6: o teste de alocação pode ficar instável por causa do JIT na primeira execução] → aquecer antes de medir.
-- [Formatação do código muda o path] → a normalização remove espaços e operadores de null; comentários dentro do
+- [Formatação do código muda o path] → a normalização remove os espaços em volta dos acessos a membro e os operadores de null; comentários dentro do
   seletor não são tratados (caso raro, aceito).

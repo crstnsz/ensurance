@@ -85,7 +85,7 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
     (`Scope.Subtree` estende isso aos filhos);
   - para ter parte crítica e parte normal na mesma propriedade, chama-se `Member` **duas vezes** (uma com `o.Critical()`,
     outra sem). Os erros das duas chamadas compartilham o mesmo Path. Atenção: `o.Sensitive(...)` precisa ser repetido em cada chamada;
-  - `o.Name("senha")`: **substitui o caminho inteiro** daquele ramo, sem prefixo do pai. Com `o.Name("cep")` no `Cep`, o
+  - `o.Name("senha")`: troca **só o `Name`** do erro (o `Path` continua sendo o do código), sem prefixo do pai. Com `o.Name("cep")` no `Cep`, o
     nome do erro é só `"cep"`, e não `"input.Entrega.cep"`. É o único jeito de ter um nome amigável; o desenvolvedor
     decide o que vale (uma referência na tela ou um nome para o usuário). Não é herdado: filhos sem `Name` mantêm o
     caminho do código (`"input.Entrega.Cep"`).
@@ -105,11 +105,12 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
   - O `EnsureResult<T>` é **enxuto**: `IsValid`, `GetOrThrow()`, `Match()`, `Combine()`.
     `Value` existe **só** em `Valid<T>` e `Errors` **só** em `Invalid<T>`: a base não expõe nenhum dos dois, então não
     há como ler o valor de um resultado inválido. Sem `Map`/`Bind` no núcleo: não é uma biblioteca de Result.
-- Interoperabilidade funcional (fora do núcleo, opt-in):
+- Interoperabilidade funcional:
   - LINQ: `Select`/`SelectMany` sobre `EnsureResult<T>`, **no próprio núcleo** (sem pacote separado), para query syntax.
     Semântica padrão de LINQ (para no primeiro erro); para acumular, usa-se `Combine`.
-  - LanguageExt: adaptador em pacote separado (`Ensurance.LanguageExt`), convertendo para os tipos de validação dele.
-- Extensibilidade: uma regra nova é só um método de extensão. O autor da regra decide se ela é crítica por natureza.
+  - LanguageExt (fora do núcleo, opt-in): adaptador em pacote separado (`Ensurance.LanguageExt`), convertendo para os tipos de validação dele.
+- Extensibilidade: uma regra nova é só um método de extensão. O autor da regra pode torná-la crítica
+  (`r.Must(...).Critical()`). Placeholders com os argumentos de uma regra do dev ficam para depois da v1 (design D22).
 
 ## Capabilities
 
@@ -194,7 +195,7 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
        nome e campos a definir nas etapas 4/5).
     2. ~~Culturas embutidas~~ **Decidido**: as mensagens ficam em **arquivos JSON no estilo i18n** (`messages.pt-BR.json`,
        chave → texto). As quatro embutidas vêm como JSON dentro da DLL, e um idioma novo é um arquivo novo no mesmo
-       formato, registrado pelo usuário (ex.: `EnsureMessages.AddJson("fr-FR", ...)`). Tudo passa por um único registro
+       formato, registrado pelo usuário (ex.: `MessageCatalog.AddJson("fr-FR", ...)`). Tudo passa por um único registro
        de tabelas (cultura → chave → texto), lido com `System.Text.Json`, sem dependência nova. A ponte com
        `IStringLocalizer` fica no pacote satélite (etapa 8).
     3. Resolução de cultura. **Decidido**: vale a `CurrentUICulture`. A opção `o.Culture(culture)` existe **só no `Ensure`**
@@ -211,14 +212,14 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
        - chave que não existe em nenhuma tabela: **mostra a própria chave** (`"cliente.nome.longo"`). Nunca quebra, e a
          falta fica visível em testes.
        - ordem de busca (**decidido**): se a `LocalizedMessage` tem fonte própria, ela **substitui** o registro global.
-         Busca-se só nela (com a cadeia de culturas); se não encontrar, mostra a chave. Sem fonte própria, usa o
+         Busca-se só nela (na cultura exata e nas culturas pai); se não encontrar, mostra a chave. Sem fonte própria, usa o
          registro global. Consequência aceita: uma fonte própria **não enxerga** as mensagens embutidas; quem quiser
          trocar todas configura a própria fonte com todas as chaves;
        - interface proposta: `IMessageSource { bool TryGet(string key, CultureInfo culture, out string template); }`,
-         com factory via DI (ex.: `msg.Key("...")` devolve uma `LocalizedMessage` ligada à fonte).
+         recebida por DI e passada em `new LocalizedMessage(chave, fonte)`. Uma factory fica para o pacote satélite.
        - **sem campo `Fallback`** (decidido): `LocalizedMessage(string Key, IMessageSource? Source = null)`. Quem precisar
          de um texto alternativo implementa na própria fonte.
-    5. ~~Tabela de tradução do usuário~~ **Decidido**: `EnsureMessages.AddJson(culture, json)` registra no registro global.
+    5. ~~Tabela de tradução do usuário~~ **Decidido**: `MessageCatalog.AddJson(culture, json)` registra no registro global.
        Registrar uma cultura que já existe **mescla chave por chave, e o usuário vence**: dá para trocar só uma mensagem
        padrão sem copiar o arquivo inteiro. Fontes próprias usam `IMessageSource` (etapa 4).
     6. ~~Formatação~~ **Decidido**:
@@ -229,7 +230,7 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
          futuro como pacote satélite.
     7. ~~Escopo da configuração~~ **Decidido**: o registro global é **imutável por dentro**; cada `AddJson` monta uma nova
        versão das tabelas e troca a referência atomicamente, e as leituras não usam lock. Nos testes, as mensagens
-       personalizadas usam uma `IMessageSource` própria (isolada); **sem** `EnsureMessages.Reset()`.
+       personalizadas usam uma `IMessageSource` própria (isolada); **sem** `MessageCatalog.Reset()`.
     8. ~~Ponte com `IStringLocalizer`~~ **Decidido**: um adaptador `IMessageSource` sobre o `IStringLocalizer`, no pacote
        satélite **`Ensurance.Localization`**, separado do `Ensurance.AspNetCore`, porque também é usado fora do ASP.NET
        (ex.: `services.AddEnsuranceLocalization<SharedResources>()`).
@@ -407,7 +408,7 @@ public static Rules<string, N, Step.Must> Cpf<N, L>(this Rules<string, N, L> r) 
            code: "Cpf",                                       // só identifica o erro
            message: new LocalizedMessage("empresa.cpf"));      // obrigatório: a mensagem vem da tabela do dev
 
-EnsureMessages.AddJson("pt-BR", """{ "empresa.cpf": "{Name} não é um CPF válido" }""");
+MessageCatalog.AddJson("pt-BR", """{ "empresa.cpf": "{Name} não é um CPF válido" }""");
 
 doc.Ensure(o => o.Name("CPF")).That(d => d.NotNull().Cpf())   // sem o.Name: "doc não é um CPF válido"
 ```
@@ -447,11 +448,11 @@ nome.Ensure().That(n => n.Filled()
     .MaxLength(100).WithMessage(new LocalizedMessage("cliente.nome.longo")))
 
 // com DI: fonte própria (substitui o registro global)
-public class ClienteService(MessageFactory msg)
+public class ClienteService(IMessageSource fonte)
 {
     public EnsureResult<string> Validar(string nome) =>
         nome.Ensure(o => o.Culture("es-ES")).That(n => n
-            .MaxLength(100).WithMessage(msg.Key("cliente.nome.longo")))
+            .MaxLength(100).WithMessage(new LocalizedMessage("cliente.nome.longo", fonte)))
         .ToResult();
 }
 // chave inexistente -> mostra "cliente.nome.longo"

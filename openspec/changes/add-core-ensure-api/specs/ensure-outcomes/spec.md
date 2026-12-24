@@ -13,13 +13,13 @@ dos erros para APIs (`ToDictionary`) e a integração com LINQ.
 lançar `EnsureException`, derivada de `ArgumentException`, com **todos** os erros acumulados em `.Errors`.
 
 A `Message` da `EnsureException` MUST ter uma linha `Path: mensagem` por erro, na ordem dos erros, e o `ParamName` MUST
-ser o `Path` do primeiro erro.
+ser o `Path` do primeiro erro. O sufixo `(Parameter '...')` do `ArgumentException` MUST NOT aparecer.
 
 #### Scenario: Mensagem da exceção com vários erros
 - **GIVEN** `{ Id = -1, Nome = "" }` validado com `Member(Id, Positive)` e `Member(Nome, Filled)` sob `input`
 - **WHEN** `GetOrThrow()` lança a `EnsureException`
 - **THEN** a `Message` tem uma linha começando com `"input.Id: "` e outra com `"input.Nome: "`, nessa ordem
-- **AND** o `ParamName` é `"input.Id"`
+- **AND** o `ParamName` é `"input.Id"`, e a `Message` não contém `"(Parameter"`
 
 #### Scenario: Valor válido
 - **GIVEN** `nome = " Ana "` e `nome.Ensure().That(n => n.Filled()).Modify(n => n.Trim()).GetOrThrow()`
@@ -45,7 +45,7 @@ Uma exceção lançada dentro da própria fábrica MUST subir (regra geral do c�
 `ToResult()` SHALL devolver um `EnsureResult<T>`, que MUST ser `Valid<T>` ou `Invalid<T>`. Nenhum outro subtipo MUST
 poder existir fora da biblioteca (construtor da base `private protected`). Um `Invalid<T>` MUST ter sempre pelo menos um
 erro. Na v1, `Valid<T>` e `Invalid<T>` MUST ser criados somente pela biblioteca (construtores não públicos); `EnsureError`
-MUST ter construtor público, para testes e adaptadores.
+MUST ter construtor público, para testes e adaptadores. O tipo de `Errors` MUST ser `IReadOnlyList<EnsureError>`.
 
 #### Scenario: Invalid nunca vazio
 - **WHEN** qualquer validação produz um `Invalid<T>`
@@ -76,7 +76,7 @@ exigir `is`/`switch` com o tipo, `Match`, `GetOrThrow`, `EnsureResult.Combine` (
 
 #### Scenario: Value não compila na base
 - **WHEN** o dev escreve `EnsureResult<int> r = ...; var v = r.Value;`
-- **THEN** o código não compila
+- **THEN** o código não compila (`CS1061`)
 
 #### Scenario: Pattern matching com desconstrução
 - **WHEN** o dev escreve `r switch { Valid<int>(var v) => ..., Invalid<int>(var e) => ..., _ => throw new UnreachableException() }`
@@ -107,15 +107,24 @@ opções MUST ser o último parâmetro e opcional. Uma sobrecarga MUST aceitar u
 - **WHEN** a chamada termina
 - **THEN** a `EnsureException` tem três erros, com `Path` `"nome"`, `"idade"` e `"email"`
 
-#### Scenario: Cada cadeia com a sua cultura
-- **GIVEN** `CurrentUICulture = pt-BR`, `nome.Ensure().That(x => x.Filled()).Combine(email.Ensure(o => o.Culture("en-US")).That(x => x.Email()))` com os dois inválidos
-- **WHEN** os erros são obtidos
-- **THEN** a mensagem de `nome` está em português e a de `email` em inglês
-
 #### Scenario: Combine com cadeia inteira
 - **GIVEN** `.Combine(idade.Ensure().That(x => x.NotNull()).Modify(x => x * 2))` com `int? idade = 15`
 - **WHEN** a cadeia é válida
 - **THEN** o valor correspondente na tupla é o `int` 30
+
+### Requirement: Cultura no Combine
+Um valor combinado com `.Combine(valor, regras)` MUST usar a cultura da primeira cadeia. Uma cadeia inteira passada ao
+`Combine` MUST manter a cultura dela.
+
+#### Scenario: Valor combinado herda a cultura
+- **GIVEN** `CurrentUICulture = pt-BR` e `nome.Ensure(o => o.Culture("en-US")).That(x => x.Filled()).Combine(email, x => x.Email())` com os dois inválidos
+- **WHEN** os erros são obtidos
+- **THEN** as duas mensagens estão em inglês
+
+#### Scenario: Cada cadeia com a sua cultura
+- **GIVEN** `CurrentUICulture = pt-BR`, `nome.Ensure().That(x => x.Filled()).Combine(email.Ensure(o => o.Culture("en-US")).That(x => x.Email()))` com os dois inválidos
+- **WHEN** os erros são obtidos
+- **THEN** a mensagem de `nome` está em português e a de `email` em inglês
 
 ### Requirement: Cadeia fechada depois do Combine
 Depois de um `Combine`, a cadeia MUST aceitar apenas outro `Combine`, `GetOrThrow()` ou `ToResult()`. O valor de sucesso
@@ -152,9 +161,14 @@ objeto com `Member`.
 - **THEN** o código não compila
 
 ### Requirement: ToDictionary
-Uma lista de erros SHALL ter `ToDictionary()`, que devolve `IDictionary<string, string[]>` agrupando as mensagens por
+Uma sequência de erros (`IEnumerable<EnsureError>`) SHALL ter `ToDictionary()`, que devolve `IDictionary<string, string[]>` agrupando as mensagens por
 `Name`, no formato aceito por `Results.ValidationProblem(...)`. Erros com `Name` vazio (por `NoPath` sem `Name`) MUST
-ficar na chave `""`.
+ficar na chave `""`. As chaves MUST diferenciar maiúsculas de minúsculas (comparação ordinal).
+
+#### Scenario: Chaves com maiúsculas diferentes
+- **GIVEN** um erro com `Name = "cep"` e outro com `Name = "Cep"`
+- **WHEN** `errors.ToDictionary()` é chamado
+- **THEN** o dicionário tem duas chaves
 
 #### Scenario: Agrupado por Name
 - **GIVEN** dois erros em `input.Senha` e um em `entrega.cep` (via `o.Name`)
@@ -172,7 +186,8 @@ MUST NOT suportar query syntax.
 - **THEN** o resultado é inválido só com os erros do CPF, e `Email.Create` não é chamado
 
 ### Requirement: Fora do escopo dos resultados
-O `EnsureResult<T>` MUST NOT oferecer `Map`, `Bind` ou outras operações de biblioteca de Result, e a API MUST NOT ter
+Além de `Select`/`SelectMany` (para LINQ), o `EnsureResult<T>` MUST NOT oferecer `Map`, `Bind` ou outras operações de
+biblioteca de Result, e a API MUST NOT ter
 terminais ou regras assíncronas na v1.
 
 #### Scenario: Sem terminais assíncronos
