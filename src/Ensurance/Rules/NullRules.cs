@@ -18,5 +18,11 @@ public static class NullRules
     /// </example>
     public static Rules<T, NotNull, Step.Rule> NotNull<T, N, L>(this Rules<T, N, L> rules)
         where T : notnull
-        => rules.Check<NotNull>(static value => value is not null, code: "Ensure.NotNull", isCritical: true);
+        => rules.Check<NotNull, ValueTuple>(
+            state: default,
+            // Basta existir: quem reprova o null é o `acceptsNull`, porque o predicado nunca o recebe.
+            static (_, _) => true,
+            code: "Ensure.NotNull",
+            acceptsNull: false,
+            isCritical: true);
 }

@@ -21,11 +21,18 @@ public readonly struct Rules<T, N, L>
 
     internal ImmutableList<RawError>? Errors { get; }
 
-    /// <summary>Único ponto de criação de regras embutidas.</summary>
+    /// <summary>Único ponto de criação de regras embutidas. O predicado nunca recebe null.</summary>
     /// <typeparam name="TNullability">Marcador de nullability depois da regra.</typeparam>
-    internal Rules<T, TNullability, Step.Rule> Check<TNullability>(
-        Func<T?, bool> isValid,
+    /// <typeparam name="TState">Argumentos da regra, entregues ao predicado sem closure.</typeparam>
+    internal Rules<T, TNullability, Step.Rule> Check<TNullability, TState>(
+        TState state,
+        Func<T, TState, bool> isValid,
         string code,
-        bool isCritical)
-        => new(_value, isValid(_value) ? Errors : ErrorCollector.Append(Errors, new RawError(code, isCritical)));
+        bool acceptsNull = true,
+        bool isCritical = false)
+        => new(
+            _value,
+            _value switch { null => acceptsNull, { } value => isValid(value, state) }
+                ? Errors
+                : ErrorCollector.Append(Errors, new RawError(code, isCritical)));
 }

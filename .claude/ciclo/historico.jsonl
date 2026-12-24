@@ -2,3 +2,7 @@
 {"quando": "2026-12-24T15:03:34", "evento": "congelar", "tarefa": "1.1", "arquivos": 3}
 {"quando": "2026-12-24T15:04:25", "evento": "refatorar", "tarefa": "1.1"}
 {"quando": "2026-12-24T15:13:36", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "1.1"}
+{"quando": "2026-12-24T15:14:45", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "1.2"}
+{"quando": "2026-12-24T15:16:49", "evento": "congelar", "tarefa": "1.2", "arquivos": 8}
+{"quando": "2026-12-24T15:17:33", "evento": "refatorar", "tarefa": "1.2"}
+{"quando": "2026-12-24T15:35:27", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "1.2"}

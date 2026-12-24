@@ -1,0 +1,25 @@
+namespace Ensurance.Tests;
+
+/// <summary>ensure-rules, Requirement: Argumentos inválidos lançam exceção.</summary>
+public sealed class InvalidArgumentTests
+{
+    [Fact]
+    public void Argumento_invalido_com_valor_null()
+    {
+        string? apelido = null;
+
+        var act = () => apelido.Ensure().That(a => a.MinLength(-1)).ToResult();
+
+        Assert.Throws<ArgumentOutOfRangeException>(act);
+    }
+
+    [Fact]
+    public void Argumento_invalido_depois_de_um_critico()
+    {
+        string? nome = null;
+
+        var act = () => nome.Ensure().That(n => n.NotNull().MaxLength(-1)).ToResult();
+
+        Assert.Throws<ArgumentOutOfRangeException>(act);
+    }
+}

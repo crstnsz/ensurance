@@ -147,6 +147,11 @@ Verificado no .NET 10:
 Os `Regex` criados a partir de `string` ficam num cache por padrão (padrão → `Regex`), porque o `Matches(string)` roda a
 cada validação e construir um `NonBacktracking` custa caro.
 
+**Cultura (2026-12-24, parecer `1.2-codigo-1`)**: o padrão `string` também usa `RegexOptions.CultureInvariant`. Sem ele,
+um padrão com `(?i)` guardava no cache a cultura de quem o usou primeiro: verificado no .NET 10, com a primeira chamada em
+`tr-TR`, `(?i)\Aid\z` deixava de casar com `"ID"` também em `pt-BR`. Quem precisa das regras de uma cultura passa um
+`Regex` próprio. Descartado: cache por padrão e cultura, em que o mesmo valor passa ou falha conforme a cultura.
+
 **Alternativas descartadas**
 - Timeout fixo com o motor padrão: o valor seria arbitrário, e um timeout numa regra embutida não se encaixa na regra
   "código do usuário sobe" (o padrão é do dev, mas o motor e o timeout seriam da biblioteca).
