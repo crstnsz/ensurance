@@ -1,6 +1,6 @@
 ---
 name: ciclo
-description: Implementa uma tarefa do tasks.md de uma change OpenSpec em ciclo TDD controlado — escreve os testes, valida os testes com um revisor independente, congela, escreve o código, refatora contra as regras de código, valida o código com um revisor independente, roda os testes e marca a tarefa. Use sempre que for implementar tarefas de uma change (no lugar de editar código direto).
+description: Implementa uma tarefa do tasks.md de uma change OpenSpec em ciclo TDD controlado — escreve os testes, valida os testes com um revisor independente, congela, escreve o código, refatora contra as regras de código, valida o código com um revisor independente, roda os testes, marca a tarefa e faz o commit. Use sempre que for implementar tarefas de uma change (no lugar de editar código direto).
 argument-hint: "[change] [tarefa]"
 ---
 
@@ -16,6 +16,8 @@ VERDE e no REFATORAR os testes ficam congelados por hash. Não tente contornar (
 `verificar` confere os hashes e recusa a conclusão.
 
 ## 1. Entender a tarefa
+- **Árvore limpa**: `git status --short` precisa estar vazio (a tarefa anterior terminou com commit). Se não estiver,
+  pare e mostre ao usuário o que está pendente.
 - Leia a tarefa no `openspec/changes/<change>/tasks.md`, o `design.md` e os cenários das specs (`specs/*/spec.md`)
   que ela cobre. Os cenários `WHEN/THEN` são a fonte dos testes.
 - Leia as regras de código em `.claude/ciclo/regras-de-codigo.md`: valem para o código de produção e para os testes.
@@ -54,23 +56,43 @@ VERDE e no REFATORAR os testes ficam congelados por hash. Não tente contornar (
   sozinho.
 - **Validação do código**: ao terminar, rode o validador no momento `CÓDIGO` (seção "Validador").
 
-## 6. Verificar e marcar
+## 6. Verificar, marcar e commitar
 - Só com o validador do código APROVADO (ou com os bloqueantes resolvidos pelo usuário).
 - `python3 .claude/ciclo/ciclo.py verificar`: confere os hashes, roda a suíte inteira e marca `- [x]` no `tasks.md`.
-- Relate com evidência: tarefa, testes criados, comando rodado, o resumo da saída (aprovados/falhas), o que mudou
-  na refatoração citando a regra (ou "nenhuma mudança", com as regras verificadas), os vereditos dos validadores e
-  **todas as sugestões e dúvidas** deles, para o usuário decidir.
+- **Commit** (autorizado pelo usuário em 2026-12-23, só para isto): `git add -A` e `git commit` com a mensagem
+  `tarefa <número>: <descrição curta da tarefa>`, terminada pela linha de atribuição de commits vigente na sessão.
+  O commit inclui o código, os testes, o `tasks.md` marcado e os pareceres. **Nunca** faça push, amend, rebase ou
+  commit fora deste passo.
+- Relate com evidência: tarefa, hash do commit, testes criados, comando rodado, o resumo da saída
+  (aprovados/falhas), o que mudou na refatoração citando a regra (ou "nenhuma mudança", com as regras verificadas), os
+  vereditos dos validadores e **todas as sugestões e dúvidas** deles, para o usuário decidir.
 - Pergunte se segue para a próxima tarefa; não emende ciclos sem o usuário pedir.
 
 ## Validador (red team)
 
 Um revisor independente, com contexto limpo, em dois momentos: `TESTES` (passo 2.4) e `CÓDIGO` (fim do passo 5).
 
-1. **Pedido**: copie a seção "Pedido ao validador" de `.claude/ciclo/validador.md` e preencha só os campos `<...>`
-   (change, tarefa, momento, lista dos arquivos criados ou alterados nesta tarefa). Não acrescente resumo, explicação,
-   intenção nem opinião: o validador precisa formar o próprio juízo.
-2. **Disparo**: um subagente novo (ferramenta `Agent`, `subagent_type: "Plan"`, que não tem ferramentas de edição),
-   em primeiro plano. Nunca reaproveite um validador anterior (`SendMessage`): cada rodada começa do zero.
+1. **Pedido**: exatamente este conteúdo, nada mais (sem resumo, explicação, intenção nem opinião: o validador precisa
+   formar o próprio juízo):
+   ```
+   Change: <change>
+   Tarefa: <número>
+   Momento: <TESTES | CÓDIGO>
+
+   $ git status --short
+   <saída bruta>
+
+   $ git diff HEAD
+   <saída bruta>
+
+   $ dotnet test   (últimas 60 linhas)
+   <saída bruta>
+   ```
+   As saídas são coladas como saíram, sem cortes além do indicado. O escopo é confiável porque a árvore começou limpa
+   no passo 1.
+2. **Disparo**: um subagente novo do tipo `validador` (ferramenta `Agent`, `subagent_type: "validador"`, definido em
+   `.claude/agents/validador.md`, só com ferramentas de leitura), em primeiro plano. Nunca reaproveite um validador
+   anterior (`SendMessage`): cada rodada começa do zero.
 3. **Registro**: grave o parecer, sem editar, em
    `openspec/changes/<change>/pareceres/<tarefa>-<testes|codigo>-<rodada>.md` (rodada 1 ou 2).
 4. **Tratamento** (no máximo 2 rodadas por momento):
@@ -81,4 +103,5 @@ Um revisor independente, com contexto limpo, em dois momentos: `TESTES` (passo 2
      congelado → **pare** e leve ao usuário: o apontamento, o arquivo de parecer e a sua posição.
    - Sugestões e dúvidas nunca são aplicadas sozinhas: vão para o relatório do passo 6.
 
-Para desistir de um ciclo sem marcar a tarefa: `python3 .claude/ciclo/ciclo.py abortar`.
+Para desistir de um ciclo sem marcar a tarefa: `python3 .claude/ciclo/ciclo.py abortar` (e `git status` mostra o que
+ficou na árvore, para o usuário decidir).

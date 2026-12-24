@@ -33,8 +33,8 @@ COMANDOS_DO_USUARIO = ("descongelar", "concluir-sem-teste")
 # Fases em que os testes estão congelados.
 FASES_CONGELADAS = ("verde", "refatorar")
 # Regras e estado do ciclo: só o usuário altera (fora do Claude).
-PROTEGIDOS_RE = r"\.claude/(ciclo/|settings(\.local)?\.json|skills/ciclo/)"
-PROTEGIDO_MSG = ("as regras do ciclo (.claude/ciclo/, .claude/settings*.json, .claude/skills/ciclo/) "
+PROTEGIDOS_RE = r"\.claude/(ciclo/|settings(\.local)?\.json|skills/ciclo/|agents/)"
+PROTEGIDO_MSG = ("as regras do ciclo (.claude/ciclo/, .claude/settings*.json, .claude/skills/ciclo/, .claude/agents/) "
                  "só podem ser alteradas pelo usuário; explique a mudança e peça para ele fazer.")
 ESCRITA_RE = r">|\b(rm|mv|cp|tee|truncate|dd|install|ln|chmod)\b|sed\s+-i|open\(|write_text"
 TAREFA_RE =r"^(\s*-\s*\[)( |x|X)(\]\s*{id}(?:[\s.:)]|$))"
