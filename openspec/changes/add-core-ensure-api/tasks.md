@@ -21,7 +21,7 @@
 
 - [ ] 3.1 Implementar a gravidade: erros normais acumulam, `.Critical()` logo após uma regra, `NotNull` crítico fixo, ordem de declaração; verificar com os Requirements "Estágio That", "Gravidade e interrupção" (cenário "Critical na regra"), "Ordem dos erros" (sem ramos) (ensure-pipeline) e "Gravidade das regras" (ensure-rules)
 - [ ] 3.2 Implementar o marcador de último passo (`Step.None`/`Step.Rule`/`Step.Must`, design D10) restringindo `.Critical()`/`.WithMessage()`; verificar com os cenários "não compila" do Requirement "Modificadores só depois de regras" (os de `Member`/`Each` entram nas tasks 6.1 e 6.4)
-- [ ] 3.3 Implementar vários `That` como ramos e o `Modify` (executa sem crítico, muda o tipo, cancelado encerra a cadeia, ignora null); verificar com os Requirements "Cada That é um ramo", "Modify cancelado encerra a cadeia", "Modify" e "Modify ignora null" (ensure-pipeline)
+- [ ] 3.3 Implementar vários `That` como ramos e o `Modify` (executa sem crítico, muda o tipo, cancelado encerra a cadeia, recebe null; design D11); verificar com os Requirements "Cada That é um ramo", "Modify cancelado encerra a cadeia", "Modify", "Modify recebe null", "Nullability da saída do Modify" e "Null em execução depois do NotNull" (ensure-pipeline)
 - [ ] 3.4 Garantir que nenhum delegate do usuário é envolvido em `try/catch` (a exceção sobe) no `Modify` e nas regras personalizadas; verificar com o Requirement "Código do usuário sempre sobe" (ensure-pipeline), cenário "Exceção no Modify" (o do `When` entra na task 6.5)
 - [ ] 3.5 (sem teste) Documentar em `docs/` a armadilha do `Modify` sem `.Critical()` (`Matches` + `int.Parse`, item 17) e o comportamento de vários `That` como ramos (incluindo `NotNull` em `That` separado)
 
@@ -55,18 +55,18 @@
 
 ## 6. Ramos: Member, Each, When, Must
 
-- [ ] 6.1 Implementar `Member` com a normalização do path a partir do texto do seletor (design D1), ramos independentes, proteção de null do pai e o marcador `Step.None` depois dele; verificar com os Requirements "Member", "Caminho dos membros" e "Todo passo ignora null" (ensure-pipeline), o cenário "Critical depois de Member" ("não compila") e testes unitários da normalização (`?.`, `!`, `(x)`, `static`, `(Foo x)`, espaços, corpo sem o parâmetro)
-- [ ] 6.2 Completar a gravidade com ramos (crítico para o ramo, irmãos continuam) e a ordem dos erros em profundidade; verificar com os cenários "Crítico para o ramo, irmão continua" e "Ordem de declaração com ramo no meio" (ensure-pipeline)
+- [ ] 6.1 Implementar `Member` com a normalização do path a partir do texto do seletor (design D1), ramos independentes, proteção de null do pai e o marcador `Step.None` depois dele; verificar com os Requirements "Member", "Caminho dos membros" e "Todo passo ignora null" (ensure-pipeline), os cenários "Critical depois de Member" e "Modify dentro do Member" ("não compila") e testes unitários da normalização (`?.`, `!`, `(x)`, `static`, `(Foo x)`, espaços, corpo sem o parâmetro)
+- [ ] 6.2 Completar a gravidade com ramos (crítico para o ramo, irmãos continuam) e a ordem dos erros em profundidade; verificar com os cenários "Crítico para o ramo, irmão continua" e "Ordem de declaração com ramo no meio" e o Requirement "Crítico de um filho não sobe", menos o cenário "Critical na raiz e erro num filho", que entra na 7.1 (ensure-pipeline; design D12)
 - [ ] 6.3 Verificar a regra composta (extensão que aplica vários `Member`s): cenário "Regra composta reaproveita a validação de um tipo" (ensure-pipeline)
 - [ ] 6.4 Implementar `Each` (qualquer `IEnumerable`, índice pela ordem de enumeração, sem opções); verificar com os Requirements "Each", "Coleções aceitas pelo Each" e "Each sem opções" e o cenário "WithMessage depois de Each" (ensure-pipeline)
-- [ ] 6.5 Implementar `When` (predicado sempre avaliado, exceção sobe); verificar com o Requirement "When" e o cenário "Exceção no predicado do When" (ensure-pipeline)
+- [ ] 6.5 Implementar `When` (predicado sempre avaliado, exceção sobe); verificar com os Requirements "When" e "When não é um ramo" (design D14) e o cenário "Exceção no predicado do When" (ensure-pipeline)
 - [ ] 6.6 Implementar `Must` (código sem prefixo `Ensure.`, mensagem obrigatória, predicado com o tipo não anulável, `Step.Must`); verificar com o Requirement "Regra livre Must" (ensure-rules) e os Requirements "Must no objeto" e "Predicados recebem o tipo não anulável" (ensure-pipeline)
 - [ ] 6.7 Implementar `.At(seletor)` só depois de `Must` (sem executar o seletor); verificar com o Requirement "At no Must" (ensure-pipeline)
 - [ ] 6.8 (sem teste) Documentar em `docs/` os ramos, o seletor profundo sem proteção de null (um `Member` por nível), regras personalizadas (com `Must`, compostas e de tipo inteiro; `Rules<T, N, L>`), o `.Critical()` depois de regra composta e o erro `CS1929` de modificador fora do lugar
 
 ## 7. Opções de ramo
 
-- [ ] 7.1 Implementar o lambda de opções do `Ensure` e do `Member` (último parâmetro, opcional) e `o.Critical(Scope)` com herança e `Scope.Disabled`; verificar com os Requirements "Opções de ramo", "Escopo das opções" (cenários de `Critical`, inclusive "Critical desligado não rebaixa o NotNull") e "Critical na raiz cancela a cadeia" (ensure-pipeline)
+- [ ] 7.1 Implementar o lambda de opções do `Ensure` e do `Member` (último parâmetro, opcional) e `o.Critical(Scope)` com herança e `Scope.Disabled`; verificar com os Requirements "Opções de ramo", "Escopo das opções" (cenários de `Critical`, inclusive "Critical desligado não rebaixa o NotNull") e "Critical na raiz cancela a cadeia" e o cenário "Critical na raiz e erro num filho" (ensure-pipeline)
 - [ ] 7.2 Implementar `o.Name(...)` (substitui o caminho, não é herdado, `{Index}` do `Each` mais próximo); verificar com o Requirement "Nome do ramo" (ensure-pipeline)
 - [ ] 7.3 Implementar `o.NoPath(Scope)` (escopo obrigatório, `Name` vazio sem `o.Name`); verificar com o Requirement "NoPath" (ensure-pipeline) e o cenário "Nome vazio por NoPath" (ensure-errors)
 - [ ] 7.4 Implementar `o.Sensitive(Scope)` (escopo obrigatório, `{Value}` vira `***` nas mensagens e na exceção, herança e `Disabled`); verificar com o Requirement "Mascaramento de dados sensíveis" (ensure-errors) e os cenários "Herança com Subtree", "Disabled vale para baixo" e "Escopo obrigatório" (ensure-pipeline)

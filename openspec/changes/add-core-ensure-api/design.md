@@ -1,6 +1,6 @@
 # Design
 
-> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D10 decididos.
+> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D14 decididos.
 
 ## Context
 
@@ -270,11 +270,78 @@ public static Rules<Endereco, N, Step.None> Endereco<N, L>(this Rules<Endereco, 
     r.Member(x => x.Cep, c => c.Filled().Cep()).Member(x => x.Cidade, c => c.Filled());
 ```
 
-**`Modify` e null**: numa cadeia `MaybeNull`, o `Modify` ignora o null como todo passo. O delegate recebe `T` não
-anulável, não roda quando o valor é null, e a saída continua `MaybeNull` (requisito em `ensure-pipeline`).
+**`Modify` e null** (revisto em 2026-12-24): numa cadeia `MaybeNull`, o `Modify` recebe o null (`Func<T?, TOut>`), para
+permitir `Modify(x => x ?? "padrão")`; ver D11.
 
 **Alternativa descartada**: verificar o item 7 em tempo de execução (exceção na primeira execução), com `Rules<T, N>`
 de dois parâmetros. As assinaturas ficam mais simples, mas o erro só aparece se algum teste passar por ali.
+
+### D11. Null em execução e `Modify` (item 1 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**:
+- **Null continua sendo null em execução**, mesmo depois que o marcador virou `NotNull`. O `struct` guarda se há valor;
+  os passos do `That` ignoram null (menos `NotNull` e `Filled`) e nunca veem `default(T)`.
+- **O `Modify` só roda se não houve nenhum erro crítico do próprio valor antes dele**, em qualquer `That` (D12). Cancelado, encerra a
+  cadeia.
+- **O `Modify` recebe o null** numa cadeia `MaybeNull`. Se a transformação não o trata, a exceção sobe: é código do
+  usuário.
+
+Protótipo verificado no .NET 10, com sobrecargas de `Modify` em classes estáticas separadas por `class`/`struct`, sem
+ambiguidade:
+
+| Chamada | Saída |
+|---|---|
+| `string?` → `Modify(x => x ?? "p")` | `string?` (`CS8600` se atribuído a `string`; um `NotNull()` depois resolve) |
+| `string?` → `Modify(x => x.Trim())` | warning `CS8602` |
+| `int?` → `Modify(x => x ?? 18)` | `int` |
+| `string?` → `NotNull` → `Modify(x => x.Trim())` | `string` |
+| `string?` → `NotNull` → `Modify(x => Busca(x))`, que devolve `string?` | warnings `CS8621`/`CS8714` |
+
+A saída de referência é sempre `MaybeNull` pelo mesmo motivo do D3: o C# não distingue `string` de `string?` por
+sobrecarga.
+
+**Alternativas descartadas**
+- `Modify` ignorar o null: impede o valor padrão.
+- Um crítico encerrar a cadeia inteira: mais simples, mas perde os erros dos `That` seguintes.
+- Olhar só o `That` imediatamente anterior: o `Modify` rodaria sobre um valor já reprovado num `That` mais antigo.
+
+### D12. Um crítico não sobe do filho para o pai (item 2 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**: o `Member` é o "`That` de uma propriedade". Um crítico dentro dele (ou de um item de `Each`)
+para só aquele ramo; o `That` pai, os `Modify` seguintes e a cadeia continuam. O cancelamento da cadeia, portanto, não
+pode ser calculado com `Errors.Any(e => e.IsCritical)`: ele é um estado do próprio ramo.
+
+Consequências:
+- `o.Critical()` na raiz só reage a erros de regras da própria raiz. `Scope.Subtree` torna críticos os erros dos filhos,
+  mas cada um continua parando só o seu ramo.
+- Um `Modify` que lê um filho reprovado pode lançar exceção, que sobe. Para impedi-lo, a condição vai para o pai:
+  `.Must(x => x.Entrega is not null, ...).Critical()`.
+
+**Alternativa descartada**: qualquer erro crítico da árvore impedir o `Modify`. Protege mais, mas um filho interferiria
+no ramo do pai.
+
+### D13. Sem `Modify` dentro do `Member`
+
+**Decisão (2026-12-24)**: na v1, o `Modify` só existe na cadeia, fora dos lambdas de regras. Assim ele sempre muda o
+valor que sai. Dentro de um `Member`, ele mudaria só o valor visto pelas regras seguintes do ramo, e o objeto sairia
+sem a transformação. Pode ser acrescentado depois sem quebrar ninguém.
+
+### D14. O que um crítico interrompe (item 3 da revisão de 2026-12-23)
+
+**Decisão (2026-12-24)**, definição única: um crítico para o resto do lambda **do valor em que ocorreu** e os `Modify`
+seguintes desse valor.
+
+| Onde | É outro valor? | O que o crítico para |
+|---|---|---|
+| `That` | não | o resto daquele `That` e os `Modify` seguintes; o próximo `That` roda, se não houver um `Modify` cancelado antes |
+| `When` | não (é só um `if`) | o mesmo que pararia sem o `When` |
+| `Member`, item de `Each` | sim | só o ramo do filho (D12) |
+
+`o.Critical()` vale para todas as regras do valor em que foi declarado, inclusive as de dentro de um `When`; na raiz,
+alcança todos os `That` e cancela a cadeia.
+
+**Alternativa descartada**: o `When` como ramo próprio. Uma condição em volta da regra mudaria o significado do
+`.Critical()` dela.
 
 ## Risks / Trade-offs
 

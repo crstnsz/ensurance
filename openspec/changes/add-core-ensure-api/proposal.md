@@ -55,8 +55,10 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
   - Regras **críticas por natureza** (ex.: `NotNull`) são fixas como críticas e não podem ser rebaixadas.
   - As demais são normais por padrão e podem virar críticas na chamada (`.Critical()`).
   - **Cada `That` é um ramo** (item 6 da revisão, decidido em 2026-12-23): um crítico de regra cancela o resto daquele
-    `That` e os `Modify` até o próximo `That`, que começa normalmente; um `Modify` cancelado encerra a cadeia (não há
-    valor transformado). `o.Critical()` no `Ensure` cancela a cadeia inteira no primeiro erro.
+    `That` e todos os `Modify` seguintes (revisto em 2026-12-24); um `That` antes do próximo `Modify` começa
+    normalmente; um `Modify` cancelado encerra a cadeia (não há valor transformado). Um crítico dentro de um `Member`/`Each` para só o ramo do filho; dentro de um `When`,
+    que é só um `if`, para o resto do `That`. O `Modify` recebe o null, para
+    permitir um valor padrão (`Modify(x => x ?? "padrão")`). `o.Critical()` no `Ensure` cancela a cadeia inteira no primeiro erro.
 - Mensagens:
   - personalizáveis por regra na chamada (`.WithMessage(...)`, aplicado à regra anterior), com uma `EnsureMessage`:
     `LiteralMessage`, `LocalizedMessage` ou uma implementação própria do dev;

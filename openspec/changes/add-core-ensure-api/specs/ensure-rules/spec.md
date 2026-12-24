@@ -48,7 +48,7 @@ regras embutidas SHALL ser normais por padrão e MUST poder ser marcadas como cr
 - **THEN** existe só o erro `Ensure.NotNull`, marcado como crítico
 
 #### Scenario: Regra normal promovida a crítica
-- **GIVEN** `t.Matches(@"\A\d+\z").Critical()` com o valor `"abc"`, seguido de `.Modify(t => int.Parse(t))`
+- **GIVEN** `t.NotNull().Matches(@"\A\d+\z").Critical()` com o valor `"abc"`, seguido de `.Modify(t => int.Parse(t))`
 - **WHEN** a validação roda
 - **THEN** o erro `Ensure.Matches` é crítico e o `Modify` não é executado
 

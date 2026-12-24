@@ -60,8 +60,8 @@ promovida a crítica com `.Critical()` logo após ela.
 
 ### Requirement: Cada That é um ramo
 Cada estágio `That` SHALL ser um ramo próprio. Um erro crítico de regra (`.Critical()` ou regra crítica por natureza,
-como `NotNull`) MUST cancelar o restante daquele `That` e os `Modify` que vierem antes do próximo `That`; o próximo
-`That` MUST começar normalmente.
+como `NotNull`) MUST cancelar o restante daquele `That` e todos os `Modify` seguintes da cadeia; um `That` que venha
+antes do próximo `Modify` MUST começar normalmente.
 
 #### Scenario: Critical de regra encerra só o That
 - **GIVEN** `codigo = "ab"` e `codigo.Ensure().That(x => x.Matches(@"\A\d+\z").Critical().MaxLength(1)).That(x => x.MinLength(5))`
@@ -75,17 +75,37 @@ como `NotNull`) MUST cancelar o restante daquele `That` e os `Modify` que vierem
 - **THEN** existem os erros `Ensure.NotNull` (crítico) e `Ensure.Filled`, porque o segundo `That` é um novo ramo
 - **AND** com `x.NotNull().Filled()` no mesmo `That`, existiria só o `Ensure.NotNull`
 
+### Requirement: Crítico de um filho não sobe
+Um erro crítico dentro de um `Member` ou de um item de `Each` MUST interromper só o ramo desse filho. Ele MUST NOT
+cancelar o restante do `That` pai, os `Modify` seguintes nem a cadeia, mesmo com `o.Critical()` na raiz. O erro continua
+no resultado, com `IsCritical = true`.
+
+#### Scenario: Crítico no Member não impede o Modify do pai
+- **GIVEN** `pedido.Ensure().That(p => p.NotNull().Member(x => x.Entrega, e => e.NotNull())).Modify(p => p.Total).That(t => t.Positive())` com `Entrega = null` e `Total = -1`
+- **WHEN** a validação roda
+- **THEN** o `Modify` é executado e existem os erros `Ensure.NotNull` (em `pedido.Entrega`) e `Ensure.Positive`, nessa ordem
+
+#### Scenario: Modify que lê o filho reprovado
+- **GIVEN** a mesma cadeia com `.Modify(p => p.Entrega!.Cep)` no lugar do `Modify` e `Entrega = null`
+- **WHEN** a validação roda
+- **THEN** a `NullReferenceException` sobe para quem chamou (código do usuário)
+
+#### Scenario: Critical na raiz e erro num filho
+- **GIVEN** `pedido.Ensure(o => o.Critical()).That(p => p.Member(x => x.Nome, n => n.Filled())).That(p => p.Must(x => x.Total > 0, code: "Total", message: new LocalizedMessage("total")))` com `Nome = ""` e `Total = 0`
+- **WHEN** a validação roda
+- **THEN** existem os erros `Ensure.Filled` (em `pedido.Nome`) e `Total`
+
 ### Requirement: Modify cancelado encerra a cadeia
-Se um `Modify` foi cancelado por um erro crítico, nenhum estágio seguinte MUST ser executado, porque não existe o valor
+Se um `Modify` foi cancelado por um erro crítico anterior, em qualquer `That` da cadeia, nenhum estágio seguinte MUST ser executado, porque não existe o valor
 transformado para validar.
 
 #### Scenario: Modify cancelado encerra a cadeia
-- **GIVEN** `t = "abc"` e `t.Ensure().That(x => x.Matches(@"\A\d+\z").Critical()).Modify(x => int.Parse(x)).That(x => x.Positive())`
+- **GIVEN** `t = "abc"` e `t.Ensure().That(x => x.NotNull().Matches(@"\A\d+\z").Critical()).Modify(x => int.Parse(x)).That(x => x.Positive())`
 - **WHEN** a validação roda
 - **THEN** o `Modify` não é executado, o `Positive` não é avaliado e existe só o erro `Ensure.Matches`
 
 ### Requirement: Critical na raiz cancela a cadeia
-Com `o.Critical()` nas opções do `Ensure`, o primeiro erro MUST cancelar a cadeia inteira (todos os `That` e `Modify`
+Com `o.Critical()` nas opções do `Ensure`, o primeiro erro de uma regra da própria raiz MUST cancelar a cadeia inteira (todos os `That` e `Modify`
 seguintes). As cadeias de um `Combine` MUST ser independentes entre si.
 
 #### Scenario: Critical de ramo cancela a cadeia
@@ -94,8 +114,9 @@ seguintes). As cadeias de um `Combine` MUST ser independentes entre si.
 - **THEN** existe só o erro `Ensure.Matches`, crítico
 
 ### Requirement: Todo passo ignora null
-Todo passo (regras, `Member`, `Each`, `When`, `Must`, `Modify`) MUST ser ignorado quando o valor atual é null, exceto `NotNull`
-e `Filled`. Nenhum seletor ou predicado do usuário MUST ser executado sobre um valor atual null.
+Todo passo de um `That` (regras, `Member`, `Each`, `When`, `Must`) MUST ser ignorado quando o valor atual é null, exceto
+`NotNull` e `Filled`. Nenhum seletor ou predicado do usuário MUST ser executado sobre um valor atual null. O
+`Modify` não é um passo do `That` e recebe o null (ver Requirement: Modify recebe null).
 
 #### Scenario: Member sobre pai null
 - **GIVEN** `input.Ensure().That(p => p.Member(x => x.Nome, n => n.Filled()))` com `input = null`
@@ -106,6 +127,16 @@ e `Filled`. Nenhum seletor ou predicado do usuário MUST ser executado sobre um 
 - **GIVEN** `itens = [item1, null]` e `.Each(i => i.Member(x => x.Preco, p => p.Positive()))`
 - **WHEN** a validação roda
 - **THEN** o item null é ignorado, sem `NullReferenceException`
+
+### Requirement: Null em execução depois do NotNull
+Para ignorar null, MUST valer o valor em execução, não o tipo: depois de um `NotNull` que falhou, o valor MUST continuar
+sendo null nos próximos `That`, mesmo que o tipo já seja não anulável. Um tipo-valor null MUST NOT ser visto pelas regras
+como `default(T)`.
+
+#### Scenario: Tipo-valor null depois de um NotNull que falhou
+- **GIVEN** `int? idade = null` e `idade.Ensure().That(x => x.NotNull()).That(x => x.Positive())`
+- **WHEN** a validação roda
+- **THEN** existe só o erro `Ensure.NotNull` (o `Positive` não é avaliado sobre 0)
 
 ### Requirement: Inferência de nullability
 Quando `NotNull()` (ou `Filled()`, para string) aparece numa cadeia de regras, as regras seguintes e o valor que sai do
@@ -225,6 +256,21 @@ predicado lê.
 - **WHEN** a validação roda
 - **THEN** nenhuma regra de `Cnpj` é avaliada
 
+### Requirement: When não é um ramo
+O `When` aplica regras ao mesmo valor e MUST se comportar como um `if`: um erro crítico dentro dele MUST ter o mesmo
+efeito que teria sem o `When`, ou seja, cancelar o restante do `That` (ou do `Member`/item de `Each`) que o contém e, na
+cadeia, os `Modify` seguintes.
+
+#### Scenario: Crítico dentro do When para o That
+- **GIVEN** `documento = "abc"` e `documento.Ensure().That(d => d.NotNull().When(_ => true, n => n.Matches(@"\A\d+\z").Critical()).MaxLength(2)).Modify(d => int.Parse(d))`
+- **WHEN** a validação roda
+- **THEN** existe só o erro `Ensure.Matches`, crítico: o `MaxLength` não é avaliado e o `Modify` não é executado
+
+#### Scenario: Crítico dentro do When num Member
+- **GIVEN** `input.Ensure().That(p => p.Member(x => x.Doc, d => d.When(_ => true, n => n.Matches(@"\A\d+\z").Critical()).MaxLength(2)).Member(x => x.Nome, n => n.Filled()))` com `Doc = "abc"` e `Nome = ""`
+- **WHEN** a validação roda
+- **THEN** existem só os erros `Ensure.Matches` (em `input.Doc`) e `Ensure.Filled` (em `input.Nome`)
+
 ### Requirement: Must no objeto
 `Must` aplicado ao objeto pai SHALL permitir validações entre campos. O erro MUST ter o caminho do objeto em que o `Must`
 foi declarado.
@@ -256,8 +302,8 @@ usado. `.At()` MUST estar disponível somente logo depois de um `Must`.
 
 ### Requirement: Modify
 `Modify(transformação)` SHALL ser um estágio fora do `That` que substitui o valor atual, podendo mudar o seu tipo. Ele
-MUST ser executado se não houver erro crítico no `That` imediatamente anterior nem um cancelamento da cadeia (ver
-Requirements: Cada That é um ramo, Critical na raiz cancela a cadeia); erros normais MUST NOT impedi-lo. Um `That`
+MUST ser executado se não houver nenhum erro crítico anterior do próprio valor, em qualquer `That` da cadeia; erros
+normais e erros de filhos MUST NOT impedi-lo. Um `That`
 depois de um `Modify` MUST validar o valor transformado, acumulando com os erros anteriores.
 
 #### Scenario: Validar depois de transformar
@@ -275,14 +321,57 @@ depois de um `Modify` MUST validar o valor transformado, acumulando com os erros
 - **WHEN** a validação roda
 - **THEN** o `Modify` não é executado e existe só o erro `Ensure.NotNull`
 
-### Requirement: Modify ignora null
-Numa cadeia que pode ser null, o `Modify` MUST ignorar o null, como todo passo: a transformação recebe o tipo não
-anulável, não é executada quando o valor é null, o null segue adiante, e a cadeia continua podendo ser null.
-
-#### Scenario: Modify ignora null
-- **GIVEN** `string? apelido = null` e `apelido.Ensure().That(a => a.MaxLength(30)).Modify(a => a.Trim()).ToResult()`
+#### Scenario: Crítico num That mais antigo impede o Modify
+- **GIVEN** `string? texto = "abc"` e `texto.Ensure().That(x => x.NotNull().Matches(@"\A\d+\z").Critical()).That(x => x.MaxLength(9)).Modify(x => int.Parse(x))`
 - **WHEN** a validação roda
-- **THEN** a transformação não é executada, não há `NullReferenceException` e o resultado é válido com o valor null
+- **THEN** o `Modify` não é executado, não há `FormatException` e existe só o erro `Ensure.Matches`
+
+#### Scenario: NotNull num That mais antigo impede o Modify
+- **GIVEN** `string? nome = null` e `nome.Ensure().That(x => x.NotNull()).That(x => x.MinLength(1)).Modify(x => x.Trim())`
+- **WHEN** a validação roda
+- **THEN** o `Modify` não é executado, não há `NullReferenceException` e existe só o erro `Ensure.NotNull`
+
+### Requirement: Modify só fora do That
+Na v1, o `Modify` MUST existir somente como estágio da cadeia: ele MUST NOT estar disponível dentro dos lambdas de
+`That`, `Member`, `Each` e `When`.
+
+#### Scenario: Modify dentro do Member
+- **WHEN** o dev escreve `.Member(x => x.Cep, c => c.NotNull().Modify(v => v.Replace("-", "")))`
+- **THEN** o código não compila
+
+### Requirement: Modify recebe null
+Numa cadeia que pode ser null, o `Modify` MUST ser executado também quando o valor é null, e a transformação MUST
+receber o tipo anulável (`string?`, `int?`), para poder trocar o null por um valor padrão. Tratar o null é
+responsabilidade do dev: uma exceção na transformação sobe (ver Requirement: Código do usuário sempre sobe). Numa cadeia
+não anulável, a transformação MUST receber o tipo não anulável.
+
+#### Scenario: Null vira valor padrão
+- **GIVEN** `string? apelido = null` e `apelido.Ensure().Modify(a => a ?? "sem apelido").That(a => a.MaxLength(30)).ToResult()`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido com o valor `"sem apelido"`
+
+#### Scenario: Null continua null
+- **GIVEN** `string? apelido = null` e `apelido.Ensure().That(a => a.MaxLength(30)).Modify(a => a?.Trim()).ToResult()`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido com o valor null
+
+#### Scenario: Compilador avisa quando o null não é tratado
+- **WHEN** o dev escreve `apelido.Ensure().Modify(a => a.Trim())` com `apelido` do tipo `string?`
+- **THEN** o compilador emite o warning `CS8602`
+
+### Requirement: Nullability da saída do Modify
+Numa cadeia que pode ser null, a saída do `Modify` MUST seguir a regra da entrada: tipo de referência sai anulável, e
+tipo-valor sai conforme o tipo devolvido (`int` → não anulável, `int?` → anulável). Numa cadeia não anulável, a saída
+MUST continuar não anulável.
+
+#### Scenario: Tipo-valor com padrão sai não anulável
+- **WHEN** o dev escreve `int r = idade.Ensure().Modify(x => x ?? 18).GetOrThrow()` com `int? idade = null`
+- **THEN** o código compila sem warning e o resultado é 18
+
+#### Scenario: Referência com padrão precisa de NotNull para sair não anulável
+- **WHEN** o dev escreve `string r = apelido.Ensure().Modify(a => a ?? "x").That(a => a.NotNull()).GetOrThrow()` com `string? apelido = null`
+- **THEN** o código compila sem warning e o resultado é `"x"`
+- **AND** sem o `That(a => a.NotNull())`, o compilador emite o warning `CS8600` na atribuição
 
 ### Requirement: Zero alocação no caminho válido
 Uma cadeia de `That` com regras embutidas, sem `Member`, `Each` nem `Combine`, terminada em `GetOrThrow()`, MUST NOT
