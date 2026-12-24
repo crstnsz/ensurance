@@ -1,6 +1,6 @@
 # Regras de código
 
-> **Verificadod.** Só o usuário altera este arquivo.
+> **Verificado.** Só o usuário altera este arquivo.
 > Lidas na etapa 1 da skill `ciclo` e aplicadas na fase REFATORAR a todo código de produção que a tarefa criou ou
 > alterou. As regras não têm exceções: se uma regra atrapalha um caso real, a regra muda (pelo usuário), o código não
 > a contorna. Conflito com o design ou com uma spec: parar e levar ao usuário.
@@ -152,6 +152,8 @@ porque é legível mesmo longo (decidido pelo usuário em 2026-12-23; revisar se
 ## Testes
 
 **R18. Um teste por cenário da spec, com o nome do cenário.** `Arrange/Act/Assert` separados por linha em branco.
+Além deles, só os testes que a task pede (propriedade, contrato das regras, referência externa, pacote e API pública;
+design D24) e os criados a partir de mutantes sobreviventes (design D23). O nome diz a propriedade ou o defeito coberto.
 *Por quê:* rastrear teste ↔ cenário sem abrir o código.
 
 **R19. Testes não dependem da ordem de execução.** Nenhum teste deixa estado global alterado para o próximo.

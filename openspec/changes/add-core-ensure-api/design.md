@@ -1,6 +1,6 @@
 # Design
 
-> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D23 decididos.
+> Status: **em construção** (etapa 3 do plano em `review-2026-12-07.md`). D1–D24 decididos.
 
 ## Context
 
@@ -497,6 +497,28 @@ compilação com Roslyn.
 **Alternativas descartadas**
 - Dentro de cada ciclo: os testes já estão congelados quando o código existe, e cada sobrevivente exigiria `descongelar`.
 - Só no fim da v1: os problemas se acumulam.
+
+### D24. Testes além dos cenários
+
+**Decisão (2026-12-24)**: quatro práticas complementam os testes de cenário.
+1. **Propriedade (CsCheck)**: cadeias aleatórias comparadas com um modelo ingênuo, escrito no projeto de testes sem reusar
+   código da biblioteca. Entram na gravidade (2.1), nos ramos (3.2) e no formatador (5.2). Uma falha achada vira também um
+   teste de exemplo, com o caso reduzido.
+2. **Contrato das regras**: uma tabela com uma linha por regra embutida, e os mesmos testes para todas (ignora null, é
+   pulada depois de um crítico, `Code`, mensagem nas quatro culturas). Um teste por reflexão falha se uma regra ficar fora
+   da tabela. Criada na 5.3 e ampliada em cada task da seção 8.
+3. **Referência externa**: `PrecisionScale` (sem ignorar zeros) comparado com a precisão e a escala do `SqlDecimal` (8.3).
+4. **Pacote pronto** (seção 10): um projeto que consome o `.nupkg` e um arquivo com a API pública aprovada
+   (PublicApiGenerator).
+
+Verificado no .NET 10: num protótipo com três defeitos plantados (limite de `MaxLength`, `WithMessage` na regra errada,
+`.Critical()` sem parar a cadeia), o CsCheck achou os três em menos de 100 ms cada; a versão correta passou em 100 mil casos,
+em 130 ms. O PublicApiGenerator leu os tipos genéricos do protótipo.
+
+**Alternativas descartadas**
+- Meta de cobertura: o teste de mutação (D23) já mostra o código sem teste.
+- Snapshots para tudo: é fácil aprovar uma mudança errada sem ler. Só a API pública usa arquivo aprovado.
+- Mocks: a biblioteca quase não tem dependências para simular.
 
 ## Risks / Trade-offs
 
