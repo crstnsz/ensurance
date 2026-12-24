@@ -289,6 +289,11 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
 - **Onde paramos (2026-12-23)**: segunda revisão crítica, registrada em **`review-2026-12-23.md`** (25 itens + textos
   desatualizados). Retomar pelo "Plano" no fim desse arquivo, começando pela Decisão 1 (valor ausente depois de um
   crítico), antes de implementar as tasks.
+- **Ambiente (2026-12-24)**: ciclo com fase REFATORAR, regras de código (estilo funcional, SOLID adaptado,
+  complexidade ≤ 9 pelo CA1502), validador independente (agente só leitura, Sonnet) antes do congelar e do verificar,
+  commit por task e proteção dos arquivos do ciclo por estado. Críticas ao ambiente que faltam: contexto por task
+  (ler só os Requirements citados; uma task por sessão; separar o histórico deste proposal), revisar o peso do ciclo
+  depois das primeiras tasks, hook de parada, permissões do `openspec` e verificação de formatação.
 
 ## Cenários explorados
 
