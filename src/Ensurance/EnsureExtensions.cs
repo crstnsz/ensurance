@@ -26,7 +26,7 @@ public static class EnsureExtensions
         where T : class
         => new(value, hasValue: value is not null, expression, errors: null);
 
-    /// <summary>Encerra uma cadeia sem <c>NotNull()</c>: o valor do resultado é anulável.</summary>
+    /// <summary>Encerra uma cadeia sem <c>NotNull()</c> nem <c>Filled()</c>: o valor do resultado é anulável.</summary>
     /// <example>
     /// <code>
     /// EnsureResult&lt;string?&gt; resultado = apelido.Ensure().ToResult();
@@ -38,7 +38,7 @@ public static class EnsureExtensions
             ? new Valid<T?>(ensuring.Value)
             : new Invalid<T?>(ensuring.Errors);
 
-    /// <summary>Encerra uma cadeia com <c>NotNull()</c>: o valor do resultado é não anulável.</summary>
+    /// <summary>Encerra uma cadeia com <c>NotNull()</c> ou <c>Filled()</c>: o valor do resultado é não anulável.</summary>
     /// <example>
     /// <code>
     /// EnsureResult&lt;string&gt; resultado = nome.Ensure().That(n => n.NotNull()).ToResult();
@@ -53,7 +53,8 @@ public static class EnsureExtensions
             : new Invalid<T>(ensuring.Errors);
 
     /// <summary>
-    /// Devolve o valor de uma cadeia sem <c>NotNull()</c>, que é anulável, ou lança a exceção com os erros.
+    /// Devolve o valor de uma cadeia sem <c>NotNull()</c> nem <c>Filled()</c>, que é anulável, ou lança a exceção com
+    /// os erros.
     /// </summary>
     /// <exception cref="EnsureException">A validação tem pelo menos um erro.</exception>
     /// <example>
@@ -68,7 +69,8 @@ public static class EnsureExtensions
             : throw new EnsureException(ensuring.Errors);
 
     /// <summary>
-    /// Devolve o valor de uma cadeia com <c>NotNull()</c>, que é não anulável, ou lança a exceção com os erros.
+    /// Devolve o valor de uma cadeia com <c>NotNull()</c> ou <c>Filled()</c>, que é não anulável, ou lança a exceção com
+    /// os erros.
     /// </summary>
     /// <exception cref="EnsureException">A validação tem pelo menos um erro.</exception>
     /// <example>

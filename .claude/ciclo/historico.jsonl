@@ -10,3 +10,7 @@
 {"quando": "2026-12-24T16:18:24", "evento": "congelar", "tarefa": "1.3", "arquivos": 14}
 {"quando": "2026-12-24T16:19:22", "evento": "refatorar", "tarefa": "1.3"}
 {"quando": "2026-12-24T16:24:08", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "1.3"}
+{"quando": "2026-12-24T16:43:24", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "1.4"}
+{"quando": "2026-12-24T16:44:48", "evento": "congelar", "tarefa": "1.4", "arquivos": 15}
+{"quando": "2026-12-24T16:45:08", "evento": "refatorar", "tarefa": "1.4"}
+{"quando": "2026-12-24T17:08:02", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "1.4"}

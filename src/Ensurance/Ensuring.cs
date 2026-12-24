@@ -33,9 +33,9 @@ public readonly struct Ensuring<T, N>
     /// </example>
     public Ensuring<T, TNullability> That<TNullability, TStep>(
         Func<Rules<T, N, Step.None>, Rules<T, TNullability, TStep>> rules)
-        => new(
-            Value,
-            HasValue,
-            _path,
-            ErrorCollector.Complete(Errors, rules(new(Value, HasValue, errors: null)).Errors, _path));
+        => Continue(rules(new(Value, HasValue, errors: null, isStopped: false)));
+
+    // O valor da cadeia nova é o que saiu das regras, porque uma regra pode trocar o null por outro valor.
+    private Ensuring<T, TNullability> Continue<TNullability, TStep>(Rules<T, TNullability, TStep> rules)
+        => new(rules.Value, rules.HasValue, _path, ErrorCollector.Complete(Errors, rules.Errors, _path));
 }

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Ensurance;
 
-/// <summary>Regras de texto. Um valor null é ignorado.</summary>
+/// <summary>Regras de texto. Um valor null é ignorado, exceto pelo <c>Filled</c>.</summary>
 /// <example>
 /// <code>
 /// var resultado = nome.Ensure().That(n => n.MinLength(3).MaxLength(100)).ToResult();
@@ -11,6 +11,21 @@ namespace Ensurance;
 /// </example>
 public static class StringRules
 {
+    /// <summary>
+    /// Falha, com erro normal, se o texto é null, vazio ou só tem espaços. O null vira <c>""</c> para as regras seguintes,
+    /// que também podem falhar; para parar no null, use <c>NotNull()</c>. Torna o tipo não anulável.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// string valido = nome.Ensure().That(n => n.Filled().MaxLength(100)).GetOrThrow();
+    /// </code>
+    /// </example>
+    public static Rules<string, NotNull, Step.Rule> Filled<N, L>(this Rules<string, N, L> rules)
+        => rules.ReplaceNull(string.Empty).Check<NotNull, ValueTuple>(
+            state: default,
+            static (value, _) => !string.IsNullOrWhiteSpace(value),
+            code: "Ensure.Filled");
+
     /// <summary>Falha se o texto tem menos de <paramref name="min"/> caracteres (<c>char</c>).</summary>
     /// <param name="rules">As regras do valor.</param>
     /// <param name="min">Tamanho mínimo, inclusivo.</param>
