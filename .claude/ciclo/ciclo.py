@@ -9,6 +9,9 @@ Fases:  livre -> (iniciar) -> vermelho -> (congelar) -> verde -> (refatorar) -> 
   refatorar  testes continuam congelados; o código de produção é revisado contra as regras de código.
              verificar confere os hashes, roda os testes e, se passarem, marca a tarefa no tasks.md.
 
+Arquivos do ciclo (.claude/ciclo, skills/ciclo, agents, settings*.json): só o usuário altera. O iniciar exige que
+estejam sem mudanças no git e guarda os hashes; congelar, refatorar e verificar recusam se eles mudaram.
+
 Comandos do agente:   status | iniciar <change> <tarefa> | congelar | refatorar | verificar | abortar
 Comandos do usuário:  descongelar | concluir-sem-teste <motivo>   (bloqueados para o Claude pelo hook)
 Hooks:                guarda (PreToolUse) | parada (Stop)
@@ -36,6 +39,11 @@ FASES_CONGELADAS = ("verde", "refatorar")
 PROTEGIDOS_RE = r"\.claude/(ciclo/|settings(\.local)?\.json|skills/ciclo/|agents/)"
 PROTEGIDO_MSG = ("as regras do ciclo (.claude/ciclo/, .claude/settings*.json, .claude/skills/ciclo/, .claude/agents/) "
                  "só podem ser alteradas pelo usuário; explique a mudança e peça para ele fazer.")
+# Caminhos protegidos, conferidos pelo estado (git e hash), não pelo texto dos comandos.
+CAMINHOS_PROTEGIDOS = (".claude/ciclo", ".claude/skills/ciclo", ".claude/agents",
+                       ".claude/settings.json", ".claude/settings.local.json")
+# Escritos pelo próprio ciclo.py: ficam fora da conferência.
+ARQUIVOS_DO_CICLO = (".claude/ciclo/estado.json", ".claude/ciclo/historico.jsonl")
 ESCRITA_RE = r">|\b(rm|mv|cp|tee|truncate|dd|install|ln|chmod)\b|sed\s+-i|open\(|write_text"
 TAREFA_RE =r"^(\s*-\s*\[)( |x|X)(\]\s*{id}(?:[\s.:)]|$))"
 
@@ -115,6 +123,40 @@ def hashes_dos_testes(cfg: dict) -> dict[str, str]:
     return resultado
 
 
+def conferivel(rel: str) -> bool:
+    return rel not in ARQUIVOS_DO_CICLO and "__pycache__" not in rel
+
+
+def hashes_protegidos() -> dict[str, str]:
+    resultado = {}
+    for caminho in CAMINHOS_PROTEGIDOS:
+        alvo = RAIZ / caminho
+        arquivos = [alvo] if alvo.is_file() else sorted(p for p in alvo.rglob("*") if p.is_file())
+        for arq in arquivos:
+            rel = arq.relative_to(RAIZ).as_posix()
+            if conferivel(rel):
+                resultado[rel] = hashlib.sha256(arq.read_bytes()).hexdigest()
+    return resultado
+
+
+def protegidos_sem_commit() -> list[str]:
+    proc = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all", "--", *CAMINHOS_PROTEGIDOS],
+                          cwd=RAIZ, capture_output=True, text=True)
+    if proc.returncode != 0:
+        falhar(f"não consegui ler o git status: {proc.stderr.strip()}")
+    linhas = [l for l in proc.stdout.splitlines() if l.strip()]
+    return [l for l in linhas if conferivel(l[3:].strip().strip('"'))]
+
+
+def exigir_protegidos_intactos(estado: dict) -> None:
+    difs = diferencas(estado.get("protegidos", {}), hashes_protegidos())
+    if difs:
+        registrar("violacao-protegidos", tarefa=estado["tarefa"], diferencas=difs)
+        falhar("arquivos do ciclo mudaram durante a tarefa:\n  " + "\n  ".join(difs) +
+               "\nSó o usuário altera esses arquivos: desfaça a mudança ou peça ao usuário para abortar o ciclo, "
+               "commitar a mudança dele e recomeçar.")
+
+
 def rodar_testes(cfg: dict) -> int:
     cmd = cfg["comando_testes"]
     print(f"$ {cmd}", flush=True)
@@ -173,8 +215,13 @@ def cmd_iniciar(args: list[str]) -> None:
     texto = linhas[i].strip()
     if re.match(r"-\s*\[[xX]\]", texto):
         falhar(f"tarefa já concluída: {texto}")
+    pendentes = protegidos_sem_commit()
+    if pendentes:
+        falhar("arquivos do ciclo com mudanças sem commit:\n  " + "\n  ".join(pendentes) +
+               "\nSó o usuário altera esses arquivos: peça a ele para commitar (ou desfazer) antes de iniciar.")
     salvar_estado({"fase": "vermelho", "change": change, "tarefa": tarefa, "descricao": texto,
-                   "inicio": dt.datetime.now().isoformat(timespec="seconds")})
+                   "inicio": dt.datetime.now().isoformat(timespec="seconds"),
+                   "protegidos": hashes_protegidos()})
     registrar("iniciar", change=change, tarefa=tarefa)
     print(f"[ciclo] VERMELHO: {texto}\nEscreva só os testes. Código de produção está bloqueado.")
 
@@ -182,6 +229,7 @@ def cmd_iniciar(args: list[str]) -> None:
 def cmd_congelar(_args: list[str]) -> None:
     cfg, estado = carregar_config(), carregar_estado()
     exigir_fase(estado, "vermelho")
+    exigir_protegidos_intactos(estado)
     hashes = hashes_dos_testes(cfg)
     if not hashes:
         falhar("nenhum arquivo de teste encontrado (veja 'testes' em ciclo.json)")
@@ -212,6 +260,7 @@ def exigir_testes_intactos(cfg: dict, estado: dict) -> None:
 def cmd_refatorar(_args: list[str]) -> None:
     cfg, estado = carregar_config(), carregar_estado()
     exigir_fase(estado, "verde")
+    exigir_protegidos_intactos(estado)
     exigir_testes_intactos(cfg, estado)
     codigo = rodar_testes(cfg)
     if codigo != 0:
@@ -227,6 +276,7 @@ def cmd_refatorar(_args: list[str]) -> None:
 def cmd_verificar(_args: list[str]) -> None:
     cfg, estado = carregar_config(), carregar_estado()
     exigir_fase(estado, "refatorar")
+    exigir_protegidos_intactos(estado)
     exigir_testes_intactos(cfg, estado)
     codigo = rodar_testes(cfg)
     if codigo != 0:
@@ -287,8 +337,8 @@ def hook_guarda(_args: list[str]) -> None:
             negar("descongelar e concluir-sem-teste são decisões do usuário; peça a ele para rodar.")
         if re.search(r"estado\.json|historico\.jsonl", comando) and re.search(ESCRITA_RE, comando):
             negar("o estado do ciclo só muda pelo ciclo.py.")
-        if re.search(PROTEGIDOS_RE, comando) and re.search(ESCRITA_RE, comando):
-            negar(PROTEGIDO_MSG)
+        # Escritas via Bash nos arquivos protegidos são pegas pelo estado: git status no iniciar e hashes no
+        # congelar, refatorar e verificar.
         return
 
     caminho = params.get("file_path") or params.get("notebook_path")
