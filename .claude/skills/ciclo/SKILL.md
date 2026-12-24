@@ -75,7 +75,10 @@ VERDE e no REFATORAR os testes ficam congelados por hash. Não tente contornar (
 - Relate com evidência: tarefa, hash do commit, testes criados, comando rodado, o resumo da saída
   (aprovados/falhas), o que mudou na refatoração citando a regra (ou "nenhuma mudança", com as regras verificadas), os
   vereditos dos validadores e **todas as sugestões e dúvidas** deles, para o usuário decidir.
-- Pergunte se segue para a próxima tarefa; não emende ciclos sem o usuário pedir.
+- **Uma tarefa por sessão**: termine o relatório com "Para a próxima tarefa, rode `/clear` e depois `/ciclo`." e
+  pare. Nunca comece outra tarefa na mesma sessão, mesmo que o usuário peça para seguir: explique que o ciclo é uma
+  tarefa por sessão e repita a orientação. Tudo de que a próxima sessão precisa já está fora da conversa (commit,
+  `tasks.md` marcado, pareceres).
 
 ## Validador (red team)
 
