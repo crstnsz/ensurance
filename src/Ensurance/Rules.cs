@@ -16,8 +16,11 @@ public readonly struct Rules<T, N, L>
 {
     private readonly T? _value;
 
-    internal Rules(T? value, ImmutableList<RawError>? errors)
-        => (_value, Errors) = (value, errors);
+    // Num tipo-valor, `T?` sem restrição é o próprio `T`: sem este campo, um `int?` null seria visto como 0.
+    private readonly bool _hasValue;
+
+    internal Rules(T? value, bool hasValue, ImmutableList<RawError>? errors)
+        => (_value, _hasValue, Errors) = (value, hasValue, errors);
 
     internal ImmutableList<RawError>? Errors { get; }
 
@@ -32,7 +35,8 @@ public readonly struct Rules<T, N, L>
         bool isCritical = false)
         => new(
             _value,
-            _value switch { null => acceptsNull, { } value => isValid(value, state) }
+            _hasValue,
+            (_hasValue, _value) switch { (true, { } value) => isValid(value, state), _ => acceptsNull }
                 ? Errors
                 : ErrorCollector.Append(Errors, new RawError(code, isCritical)));
 }

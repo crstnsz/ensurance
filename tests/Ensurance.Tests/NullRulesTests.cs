@@ -14,4 +14,10 @@ public sealed class NullRulesTests
         var error = Assert.Single(invalid.Errors);
         Assert.Equal("Ensure.NotNull", error.Code);
     }
+
+    [Fact]
+    public void NotNull_muda_o_tipo()
+        => SnippetCompiler.AssertCompiles(
+            parameters: "string? s",
+            statements: "string r = s.Ensure().That(x => x.NotNull().MinLength(1)).GetOrThrow();");
 }

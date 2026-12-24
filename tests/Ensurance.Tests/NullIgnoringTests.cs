@@ -13,4 +13,15 @@ public sealed class NullIgnoringTests
         var valid = Assert.IsType<Valid<string>>(result);
         Assert.Null(valid.Value);
     }
+
+    [Fact]
+    public void Tipo_valor_anulavel()
+    {
+        int? idade = null;
+
+        var result = idade.Ensure().That(i => i.Positive()).ToResult();
+
+        var valid = Assert.IsType<Valid<int?>>(result);
+        Assert.Null(valid.Value);
+    }
 }

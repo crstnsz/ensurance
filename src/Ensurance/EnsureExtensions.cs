@@ -24,7 +24,7 @@ public static class EnsureExtensions
         this T? value,
         [CallerArgumentExpression(nameof(value))] string expression = "")
         where T : class
-        => new(value, expression, errors: null);
+        => new(value, hasValue: value is not null, expression, errors: null);
 
     /// <summary>Encerra uma cadeia sem <c>NotNull()</c>: o valor do resultado é anulável.</summary>
     /// <example>
@@ -45,9 +45,41 @@ public static class EnsureExtensions
     /// </code>
     /// </example>
     public static EnsureResult<T> ToResult<T>(this Ensuring<T, NotNull> ensuring)
-        where T : class
+        where T : notnull
         => ensuring.Errors is null
-            // O `!` é seguro: a regra que muda o marcador para NotNull registra um erro quando o valor é null.
+            // O `!` é seguro: ou o valor entrou como tipo-valor não anulável, ou a regra que mudou o marcador para
+            // NotNull registrou um erro quando ele era null.
             ? new Valid<T>(ensuring.Value!)
             : new Invalid<T>(ensuring.Errors);
+
+    /// <summary>
+    /// Devolve o valor de uma cadeia sem <c>NotNull()</c>, que é anulável, ou lança a exceção com os erros.
+    /// </summary>
+    /// <exception cref="EnsureException">A validação tem pelo menos um erro.</exception>
+    /// <example>
+    /// <code>
+    /// string? valido = apelido.Ensure().That(a => a.MaxLength(30)).GetOrThrow();
+    /// </code>
+    /// </example>
+    public static T? GetOrThrow<T>(this Ensuring<T, MaybeNull> ensuring)
+        where T : class
+        => ensuring.Errors is null
+            ? ensuring.Value
+            : throw new EnsureException(ensuring.Errors);
+
+    /// <summary>
+    /// Devolve o valor de uma cadeia com <c>NotNull()</c>, que é não anulável, ou lança a exceção com os erros.
+    /// </summary>
+    /// <exception cref="EnsureException">A validação tem pelo menos um erro.</exception>
+    /// <example>
+    /// <code>
+    /// string valido = nome.Ensure().That(n => n.NotNull().MaxLength(100)).GetOrThrow();
+    /// </code>
+    /// </example>
+    public static T GetOrThrow<T>(this Ensuring<T, NotNull> ensuring)
+        where T : notnull
+        => ensuring.Errors is null
+            // O `!` é seguro pelo mesmo motivo do `ToResult`.
+            ? ensuring.Value!
+            : throw new EnsureException(ensuring.Errors);
 }

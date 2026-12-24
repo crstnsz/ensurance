@@ -22,4 +22,14 @@ public sealed class InvalidArgumentTests
 
         Assert.Throws<ArgumentOutOfRangeException>(act);
     }
+
+    [Fact]
+    public void Intervalo_invertido()
+    {
+        var idade = 5;
+
+        var act = () => idade.Ensure().That(x => x.InRange(10, 1)).ToResult();
+
+        Assert.ThrowsAny<ArgumentException>(act);
+    }
 }
