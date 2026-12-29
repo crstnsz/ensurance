@@ -16,3 +16,7 @@
 {"quando": "2026-12-24T17:08:02", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "1.4"}
 {"quando": "2026-12-28T21:56:58", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "1.5"}
 {"quando": "2026-12-28T22:02:15", "evento": "concluir-sem-teste", "tarefa": "1.5", "motivo": "Stryker configurado; 76 de 76 mutantes mortos (mutacao/1.5.md)"}
+{"quando": "2026-12-28T22:12:39", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "2.1"}
+{"quando": "2026-12-28T22:23:09", "evento": "congelar", "tarefa": "2.1", "arquivos": 22}
+{"quando": "2026-12-28T22:23:44", "evento": "refatorar", "tarefa": "2.1"}
+{"quando": "2026-12-28T22:26:12", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "2.1"}

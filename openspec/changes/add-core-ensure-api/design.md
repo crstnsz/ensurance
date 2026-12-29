@@ -253,7 +253,9 @@ sem aninhamento (`TRest` começa no 8º). Para mais, combina-se resultados já c
 métodos de extensão, então também são públicas, por categoria:
 - as da entrada e da saída da cadeia (`EnsureExtensions`: `Ensure`, `ToResult`...), mais de uma quando as assinaturas
   colidem (D3);
-- uma por família de regras (`NullRules`, `StringRules`..., regra R1).
+- uma por família de regras (`NullRules`, `StringRules`..., regra R1);
+- a dos modificadores de regra (`RuleModifiers`: `.Critical()`, `.WithMessage()`, `.At()`), decidida em 2026-12-28. São
+  extensões, e não membros de `Rules`, para que um modificador fora do lugar dê `CS1929`.
 
 Uma família nova não exige mudar esta lista. Essas classes só contêm métodos de extensão.
 

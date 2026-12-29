@@ -15,10 +15,10 @@ public readonly struct Rules<T, N, L>
     where T : notnull
 {
     // Estado do próprio ramo, não calculado pelos erros: um crítico de um filho entra na lista, mas não para o pai.
-    private readonly bool _isStopped;
+    private readonly BranchState _state;
 
-    internal Rules(T? value, bool hasValue, ImmutableList<RawError>? errors, bool isStopped)
-        => (Value, HasValue, Errors, _isStopped) = (value, hasValue, errors, isStopped);
+    internal Rules(T? value, bool hasValue, ImmutableList<RawError>? errors, BranchState state)
+        => (Value, HasValue, Errors, _state) = (value, hasValue, errors, state);
 
     internal T? Value { get; }
 
@@ -39,18 +39,33 @@ public readonly struct Rules<T, N, L>
         string code,
         bool acceptsNull = true,
         bool isCritical = false)
-        => _isStopped
-        || (HasValue, Value) switch { (true, { } value) => isValid(value, state), _ => acceptsNull }
-            ? new(Value, HasValue, Errors, _isStopped)
-            : new(
+        => (_state, HasValue, Value) switch
+        {
+            (BranchState.Stopped, _, _) => new(Value, HasValue, Errors, BranchState.Stopped),
+            (_, true, { } value) when isValid(value, state) => new(Value, HasValue, Errors, BranchState.Running),
+            (_, false, _) when acceptsNull => new(Value, HasValue, Errors, BranchState.Running),
+            _ => new(
                 Value,
                 HasValue,
                 ErrorCollector.Append(Errors, new RawError(code, isCritical)),
-                isStopped: isCritical);
+                isCritical ? BranchState.Stopped : BranchState.LastRuleFailed),
+        };
+
+    /// <summary>
+    /// Torna crítico o erro da última regra e para o ramo. Não faz nada se ela não falhou: o último erro da lista pode
+    /// ser de uma regra anterior.
+    /// </summary>
+    internal Rules<T, N, L> PromoteLastFailure()
+        => (_state, Errors) switch
+        {
+            (BranchState.LastRuleFailed, { } errors)
+                => new(Value, HasValue, ErrorCollector.PromoteLast(errors), BranchState.Stopped),
+            _ => this,
+        };
 
     /// <summary>Troca o null por um valor para as regras seguintes. Não faz nada depois de um erro crítico.</summary>
     internal Rules<T, N, L> ReplaceNull(T replacement)
-        => HasValue || _isStopped
+        => HasValue || _state == BranchState.Stopped
             ? this
-            : new(replacement, hasValue: true, Errors, isStopped: false);
+            : new(replacement, hasValue: true, Errors, BranchState.Running);
 }

@@ -8,6 +8,9 @@ internal static class ErrorCollector
     internal static ImmutableList<RawError> Append(ImmutableList<RawError>? errors, RawError error)
         => (errors ?? []).Add(error);
 
+    internal static ImmutableList<RawError> PromoteLast(ImmutableList<RawError> errors)
+        => errors.SetItem(errors.Count - 1, errors[^1] with { IsCritical = true });
+
     internal static ImmutableList<EnsureError>? Complete(
         ImmutableList<EnsureError>? completed,
         ImmutableList<RawError>? raw,
