@@ -65,10 +65,4 @@ public readonly struct Rules<T, N, L>
                 => new(Value, HasValue, ErrorCollector.PromoteLast(errors), BranchState.Stopped),
             _ => this,
         };
-
-    /// <summary>Troca o null por um valor para as regras seguintes. Não faz nada depois de um erro crítico.</summary>
-    internal Rules<T, N, L> ReplaceNull(T replacement)
-        => HasValue || _state == BranchState.Stopped
-            ? this
-            : new(replacement, hasValue: true, Errors, BranchState.Running);
 }

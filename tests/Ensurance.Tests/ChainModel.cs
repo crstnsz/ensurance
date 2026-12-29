@@ -37,14 +37,11 @@ internal static class ChainModel
     }
 
     private static State Apply(State state, RuleCall call)
-        => state.IsStopped ? state : Evaluate(state with { Value = ValueSeenBy(call.Rule, state.Value) }, call);
-
-    private static string? ValueSeenBy(RuleName rule, string? value)
-        => rule == RuleName.Filled ? value ?? "" : value;
+        => state.IsStopped ? state : Evaluate(state, call);
 
     private static State Evaluate(State state, RuleCall call)
     {
-        var isCritical = call.IsCritical || call.Rule == RuleName.NotNull;
+        var isCritical = call.IsCritical || call.Rule is RuleName.NotNull or RuleName.Filled;
 
         return IsApproved(call, state.Value)
             ? state
@@ -54,8 +51,8 @@ internal static class ChainModel
     private static bool IsApproved(RuleCall call, string? value) => (call.Rule, value) switch
     {
         (RuleName.NotNull, _)               => value is not null,
+        (RuleName.Filled, _)                => value is not null && value.Any(static c => c != ' '),
         (_, null)                           => true,
-        (RuleName.Filled, { } text)         => text.Any(static c => c != ' '),
         (RuleName.MinLength, { } text)      => text.Length >= call.Limit,
         (RuleName.MaxLength, { } text)      => text.Length <= call.Limit,
         (RuleName.OnlyDigits, { } text)     => text.Length > 0 && text.All(char.IsAsciiDigit),

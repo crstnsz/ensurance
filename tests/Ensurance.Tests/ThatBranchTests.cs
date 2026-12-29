@@ -28,7 +28,7 @@ public sealed class ThatBranchTests
         var together = nome.Ensure().That(x => x.NotNull().Filled()).ToResult();
 
         Assert.Equal(
-            [("Ensure.NotNull", true), ("Ensure.Filled", false)],
+            [("Ensure.NotNull", true), ("Ensure.Filled", true)],
             Assert.IsType<Invalid<string>>(separated).Errors.Select(e => (e.Code, e.IsCritical)));
         Assert.Equal(
             [("Ensure.NotNull", true)],

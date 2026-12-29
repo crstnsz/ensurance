@@ -12,8 +12,8 @@ namespace Ensurance;
 public static class StringRules
 {
     /// <summary>
-    /// Falha, com erro normal, se o texto é null, vazio ou só tem espaços. O null vira <c>""</c> para as regras seguintes,
-    /// que também podem falhar; para parar no null, use <c>NotNull()</c>. Torna o tipo não anulável.
+    /// Falha, com erro crítico, se o texto é null, vazio ou só tem espaços: é o <c>NotNull</c> dos textos. Torna o tipo
+    /// não anulável para as regras seguintes e para a saída.
     /// </summary>
     /// <example>
     /// <code>
@@ -21,10 +21,12 @@ public static class StringRules
     /// </code>
     /// </example>
     public static Rules<string, NotNull, Step.Rule> Filled<N, L>(this Rules<string, N, L> rules)
-        => rules.ReplaceNull(string.Empty).Check<NotNull, ValueTuple>(
+        => rules.Check<NotNull, ValueTuple>(
             state: default,
             static (value, _) => !string.IsNullOrWhiteSpace(value),
-            code: "Ensure.Filled");
+            code: "Ensure.Filled",
+            acceptsNull: false,
+            isCritical: true);
 
     /// <summary>Falha se o texto tem menos de <paramref name="min"/> caracteres (<c>char</c>).</summary>
     /// <param name="rules">As regras do valor.</param>

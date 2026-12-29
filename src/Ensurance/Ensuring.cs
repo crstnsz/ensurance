@@ -58,11 +58,10 @@ public readonly struct Ensuring<T, N>
         where TResult : notnull
         => new(value, hasValue: value is not null, _path, Errors, _state);
 
-    // O valor da cadeia nova é o que saiu das regras, porque uma regra pode trocar o null por outro valor.
     private Ensuring<T, TNullability> Continue<TNullability, TStep>(Rules<T, TNullability, TStep> rules)
         => new(
-            rules.Value,
-            rules.HasValue,
+            Value,
+            HasValue,
             _path,
             ErrorCollector.Complete(Errors, rules.Errors, _path),
             StateAfter(rules.IsStopped));

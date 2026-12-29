@@ -10,15 +10,16 @@
 - Tasks 1.1 a 1.4 implementadas pelo ciclo, com commit.
 - Task 1.5 (Stryker, sem teste) concluída: 47 testes, 76 de 76 mutantes mortos, resultado em `mutacao/1.5.md`.
 - Task 2.1 implementada: `.Critical()` em `RuleModifiers` (design D10), com teste de propriedade em CsCheck.
-- Task 2.2 implementada: `Modify` em cadeias não anuláveis, 63 testes passando. O `Filled` ainda é o antigo, até a 2.2.1.
+- Task 2.2 implementada: `Modify` em cadeias não anuláveis, com commit.
+- Task 2.2.1 implementada: `Filled` crítico por natureza, sem trocar o null (design D25); 64 testes passando.
 
 ## Próxima ação
-Pelo `/ciclo`, a task **2.2.1** (`Filled` crítico por natureza, design D25), antes da 2.3. Mexe na regra
-`Filled`, em `Rules.ReplaceNull`, `FilledTests`, `ThatBranchTests` e `ChainModel`.
-
-As decisões de 2026-12-29 já estão nas specs e no design (D11 e D25).
+Pelo `/ciclo`, a task **2.3** (`Modify` em cadeias que podem ser null, design D11).
 
 ## Pendências
+- Dos pareceres da 2.2.1 (`2.2.1-testes-1.md`, `2.2.1-codigo-1.md`), sem decisão do usuário: nota em `mutacao/1.5.md`
+  sobre o teste renomeado; `Rules.Value`/`HasValue` como `private`; cenário para "o valor não é substituído"; citar o
+  `Filled` em "WithMessage em regras críticas por natureza" (ensure-errors).
 - Dos pareceres da 2.2 (`2.2-testes-1.md`, `2.2-codigo-1.md`), sem decisão do usuário:
   - Sem teste: `NotNull`/`Filled` e um segundo `Modify` depois de um cancelado (candidatos para a 2.6). O comentário
     sobre o `Positive` em `ModifyCancellationTests` está errado.

@@ -15,7 +15,7 @@ public sealed class FilledTests
         var invalid = Assert.IsType<Invalid<string>>(result);
         var error = Assert.Single(invalid.Errors);
         Assert.Equal("Ensure.Filled", error.Code);
-        Assert.False(error.IsCritical);
+        Assert.True(error.IsCritical);
     }
 
     [Fact]
@@ -26,7 +26,22 @@ public sealed class FilledTests
         var result = nome.Ensure().That(x => x.Filled().MinLength(3)).ToResult();
 
         var invalid = Assert.IsType<Invalid<string>>(result);
-        Assert.Equal(["Ensure.Filled", "Ensure.MinLength"], invalid.Errors.Select(e => e.Code));
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.Filled", error.Code);
+        Assert.True(error.IsCritical);
+    }
+
+    [Fact]
+    public void Filled_com_vazio_seguido_de_outra_regra()
+    {
+        var nome = "";
+
+        var result = nome.Ensure().That(x => x.Filled().MinLength(3)).ToResult();
+
+        var invalid = Assert.IsType<Invalid<string>>(result);
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.Filled", error.Code);
+        Assert.True(error.IsCritical);
     }
 
     [Fact]
@@ -37,6 +52,20 @@ public sealed class FilledTests
         var result = nome.Ensure().That(x => x.Filled()).ToResult();
 
         var invalid = Assert.IsType<Invalid<string>>(result);
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.Filled", error.Code);
+        Assert.True(error.IsCritical);
+    }
+
+    [Fact]
+    public void Filled_reprovado_impede_o_Modify()
+    {
+        var quantidade = "   ";
+
+        // Se o `Modify` rodasse, haveria uma `FormatException`.
+        var result = quantidade.Ensure().That(q => q.Filled()).Modify(q => int.Parse(q)).ToResult();
+
+        var invalid = Assert.IsType<Invalid<int>>(result);
         var error = Assert.Single(invalid.Errors);
         Assert.Equal("Ensure.Filled", error.Code);
     }
@@ -66,32 +95,13 @@ public sealed class FilledTests
     }
 
     [Fact]
-    public void Vazio_no_lugar_do_null_chega_ao_proximo_That()
+    public void O_null_nao_e_substituido_para_o_proximo_That()
     {
         string? nome = null;
 
+        // Se o null virasse `""`, o `MinLength` do segundo ramo também falharia.
         var result = nome.Ensure().That(x => x.Filled()).That(x => x.MinLength(3)).ToResult();
 
-        var invalid = Assert.IsType<Invalid<string>>(result);
-        Assert.Equal(["Ensure.Filled", "Ensure.MinLength"], invalid.Errors.Select(e => e.Code));
-    }
-
-    [Fact]
-    public void O_null_vira_vazio_para_o_resto_da_cadeia()
-    {
-        string? nome = null;
-        var received = new List<string>();
-
-        var result = nome.Ensure()
-            .That(n => n.Filled())
-            .Modify(n =>
-            {
-                received.Add(n);
-                return n.Trim();
-            })
-            .ToResult();
-
-        Assert.Equal([""], received);
         var invalid = Assert.IsType<Invalid<string>>(result);
         var error = Assert.Single(invalid.Errors);
         Assert.Equal("Ensure.Filled", error.Code);
