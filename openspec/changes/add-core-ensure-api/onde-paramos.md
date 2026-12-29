@@ -4,17 +4,14 @@
 > ao encerrar uma sessão com trabalho pela metade, atualize as seções abaixo (o histórico fica no `proposal.md` e
 > nas revisões).
 
-**Atualizado em**: 2026-12-24
+**Atualizado em**: 2026-12-28
 
 ## Estado
-- Specs, design (D1–D24) e tasks escritos; `openspec validate add-core-ensure-api --strict` passa.
-- Nenhuma task implementada.
-- Ambiente pronto: ciclo com fase REFATORAR, regras de código, validador independente (agente só leitura, Sonnet),
-  commit por task, uma task por sessão, leitura por índice e arquivos do ciclo protegidos por estado.
+- Tasks 1.1 a 1.4 implementadas pelo ciclo, com commit.
+- Task 1.5 (Stryker, sem teste) concluída: 47 testes, 76 de 76 mutantes mortos, resultado em `mutacao/1.5.md`.
 
 ## Próxima ação
-Os 25 itens de `review-2026-12-23.md` e a seção D estão resolvidos (design D11 a D22, `tasks.md` reordenado).
-Começar a implementação: `/clear` e `/ciclo` na task 1.1 (o `iniciar` exige a árvore limpa).
+`/clear` e `/ciclo` na task 2.1 (`.Critical()` e vários `That`).
 
 ## Pendências
 - Açúcar sintático para a mensagem do `Must` (design D16): avaliar depois do núcleo pronto.
@@ -22,3 +19,6 @@ Começar a implementação: `/clear` e `/ciclo` na task 1.1 (o `iniciar` exige a
 - Ambiente: revisar o peso do ciclo depois das 3–4 primeiras tasks (pelos pareceres); hook de parada que força uma
   volta extra quando a skill manda parar; permissões do `openspec`; verificação de formatação depois da task 1.1.
 - Antes de publicar: confirmar o ID `Ensurance` no nuget.org e reservar o prefixo `Ensurance.*`.
+- Sugestão S2 de `pareceres/1.4-codigo-2.md`: corrigir o comentário do `!` em `EnsureExtensions.cs` no
+  próximo ciclo que tocar o arquivo.
+- `InRange` com limite null não tem teste (`mutacao/1.5.md`).

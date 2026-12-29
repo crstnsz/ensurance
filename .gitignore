@@ -10,3 +10,6 @@ __pycache__/
 .claude/ciclo/estado.json
 .claude/settings.local.json
 CLAUDE.local.md
+
+# teste de mutação (Stryker.NET)
+StrykerOutput/

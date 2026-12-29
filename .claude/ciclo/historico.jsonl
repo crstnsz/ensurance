@@ -14,3 +14,5 @@
 {"quando": "2026-12-24T16:44:48", "evento": "congelar", "tarefa": "1.4", "arquivos": 15}
 {"quando": "2026-12-24T16:45:08", "evento": "refatorar", "tarefa": "1.4"}
 {"quando": "2026-12-24T17:08:02", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "1.4"}
+{"quando": "2026-12-28T21:56:58", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "1.5"}
+{"quando": "2026-12-28T22:02:15", "evento": "concluir-sem-teste", "tarefa": "1.5", "motivo": "Stryker configurado; 76 de 76 mutantes mortos (mutacao/1.5.md)"}

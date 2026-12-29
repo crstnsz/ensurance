@@ -76,4 +76,48 @@ public sealed class StringRulesTests
 
         Assert.Throws<RegexMatchTimeoutException>(act);
     }
+
+    [Fact]
+    public void MaxLength_acima_do_limite()
+    {
+        var codigo = "abcd";
+
+        var result = codigo.Ensure().That(x => x.MaxLength(3)).ToResult();
+
+        var invalid = Assert.IsType<Invalid<string>>(result);
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.MaxLength", error.Code);
+    }
+
+    [Fact]
+    public void Matches_aprova_texto_que_casa()
+    {
+        var cep = "12345678";
+
+        var result = cep.Ensure().That(x => x.Matches(@"\A\d{8}\z")).ToResult();
+
+        Assert.IsType<Valid<string>>(result);
+    }
+
+    [Fact]
+    public void DoesNotMatch_reprova_texto_que_casa()
+    {
+        var nome = "Ana1";
+
+        var result = nome.Ensure().That(x => x.DoesNotMatch(@"\d")).ToResult();
+
+        var invalid = Assert.IsType<Invalid<string>>(result);
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.DoesNotMatch", error.Code);
+    }
+
+    [Fact]
+    public void DoesNotMatch_aprova_texto_que_nao_casa()
+    {
+        var nome = "Ana";
+
+        var result = nome.Ensure().That(x => x.DoesNotMatch(@"\d")).ToResult();
+
+        Assert.IsType<Valid<string>>(result);
+    }
 }

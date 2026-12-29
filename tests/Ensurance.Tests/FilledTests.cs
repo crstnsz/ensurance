@@ -53,4 +53,26 @@ public sealed class FilledTests
         Assert.Equal("Ensure.NotNull", error.Code);
         Assert.True(error.IsCritical);
     }
+
+    [Fact]
+    public void Texto_preenchido_e_aprovado()
+    {
+        var nome = "Ana";
+
+        var result = nome.Ensure().That(x => x.Filled()).ToResult();
+
+        var valid = Assert.IsType<Valid<string>>(result);
+        Assert.Equal("Ana", valid.Value);
+    }
+
+    [Fact]
+    public void Vazio_no_lugar_do_null_chega_ao_proximo_That()
+    {
+        string? nome = null;
+
+        var result = nome.Ensure().That(x => x.Filled()).That(x => x.MinLength(3)).ToResult();
+
+        var invalid = Assert.IsType<Invalid<string>>(result);
+        Assert.Equal(["Ensure.Filled", "Ensure.MinLength"], invalid.Errors.Select(e => e.Code));
+    }
 }

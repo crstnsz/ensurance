@@ -25,4 +25,16 @@ public sealed class ToResultTests
         var error = Assert.Single(invalid.Errors);
         Assert.Equal("Ensure.InRange", error.Code);
     }
+
+    [Fact]
+    public void Tipo_valor_anulavel_reprovado_vira_Invalid()
+    {
+        int? idade = -1;
+
+        var result = idade.Ensure().That(i => i.Positive()).ToResult();
+
+        var invalid = Assert.IsType<Invalid<int?>>(result);
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.Positive", error.Code);
+    }
 }
