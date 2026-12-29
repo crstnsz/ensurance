@@ -60,7 +60,7 @@ promovida a crítica com `.Critical()` logo após ela.
 
 ### Requirement: Cada That é um ramo
 Cada estágio `That` SHALL ser um ramo próprio. Um erro crítico de regra (`.Critical()` ou regra crítica por natureza,
-como `NotNull`) MUST cancelar o restante daquele `That` e todos os `Modify` seguintes da cadeia; um `That` que venha
+como `NotNull` e `Filled`) MUST cancelar o restante daquele `That` e todos os `Modify` seguintes da cadeia; um `That` que venha
 antes do próximo `Modify` MUST começar normalmente.
 
 #### Scenario: Critical de regra encerra só o That
@@ -72,7 +72,7 @@ antes do próximo `Modify` MUST começar normalmente.
 #### Scenario: NotNull em That separado
 - **GIVEN** `string? nome = null` e `nome.Ensure().That(x => x.NotNull()).That(x => x.Filled())`
 - **WHEN** a validação roda
-- **THEN** existem os erros `Ensure.NotNull` (crítico) e `Ensure.Filled`, porque o segundo `That` é um novo ramo
+- **THEN** existem os erros `Ensure.NotNull` e `Ensure.Filled`, ambos críticos, porque o segundo `That` é um novo ramo
 - **AND** com `x.NotNull().Filled()` no mesmo `That`, existiria só o `Ensure.NotNull`
 
 ### Requirement: Crítico de um filho não sobe
@@ -103,6 +103,16 @@ transformado para validar.
 - **GIVEN** `t = "abc"` e `t.Ensure().That(x => x.NotNull().Matches(@"\A\d+\z").Critical()).Modify(x => int.Parse(x)).That(x => x.Positive())`
 - **WHEN** a validação roda
 - **THEN** o `Modify` não é executado, o `Positive` não é avaliado e existe só o erro `Ensure.Matches`
+
+### Requirement: That depois de um Modify cancelado
+Depois de um `Modify` cancelado, as regras de um `That` MUST NOT ser avaliadas nem gerar erro, mas o lambda desse `That`
+MUST ser chamado, para que um argumento inválido numa regra sempre lance exceção (ver Requirement de ensure-rules:
+Argumentos inválidos lançam exceção).
+
+#### Scenario: Argumento inválido depois de um Modify cancelado
+- **GIVEN** `string? t = null` e `t.Ensure().That(x => x.NotNull()).Modify(x => int.Parse(x)).That(x => x.InRange(10, 1))`
+- **WHEN** a validação roda
+- **THEN** a exceção de argumento do `InRange` sobe, embora o `Modify` não tenha sido executado
 
 ### Requirement: Critical na raiz cancela a cadeia
 Com `o.Critical()` nas opções do `Ensure`, o primeiro erro de uma regra da própria raiz MUST cancelar a cadeia inteira (todos os `That` e `Modify`
@@ -358,6 +368,16 @@ não anulável, a transformação MUST receber o tipo não anulável.
 #### Scenario: Compilador avisa quando o null não é tratado
 - **WHEN** o dev escreve `apelido.Ensure().Modify(a => a.Trim())` com `apelido` do tipo `string?`
 - **THEN** o compilador emite o warning `CS8602`
+
+### Requirement: Modify que devolve null
+Se a transformação devolve null, mesmo com o tipo de saída não anulável (por `!` ou por um warning ignorado), o `Modify`
+MUST NOT lançar exceção nem registrar erro: o null segue na cadeia como valor atual. Testá-lo com `NotNull()` antes do
+próximo `Modify` ou do fim da cadeia é responsabilidade do dev.
+
+#### Scenario: Null devolvido pelo Modify é testado com NotNull
+- **GIVEN** `entrada = "Ana"`, `string? outro = null` e `entrada.Ensure().That(v => v.NotNull()).Modify(v => outro!).That(v => v.NotNull()).Modify(v => v.Trim())`
+- **WHEN** a validação roda
+- **THEN** o primeiro `Modify` não lança exceção, o segundo não é executado e existe só o erro `Ensure.NotNull`, crítico
 
 ### Requirement: Nullability da saída do Modify
 Numa cadeia que pode ser null, a saída do `Modify` MUST seguir a regra da entrada: tipo de referência sai anulável, e

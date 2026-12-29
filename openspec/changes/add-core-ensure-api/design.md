@@ -215,7 +215,7 @@ caminho que roda em todo construtor e todo endpoint.
   `{Value}`).
 - **25**: os cenários "não compila" viram testes de compilação com Roslyn (compilar um trecho e verificar o
   diagnóstico).
-- **26**: cenários novos de regra composta, de `Filled()` + `MinLength` sobre null (dois erros, intencional) e de
+- **26**: cenários novos de regra composta, de `Filled()` + `MinLength` sobre null (um erro só, D25) e de
   `AddJson` inválido (lança exceção, registro inalterado).
 
 ### D9. Limite do `Combine`
@@ -302,6 +302,10 @@ de dois parâmetros. As assinaturas ficam mais simples, mas o erro só aparece s
   cadeia.
 - **O `Modify` recebe o null** numa cadeia `MaybeNull`. Se a transformação não o trata, a exceção sobe: é código do
   usuário.
+- **Um `Modify` que devolve null não lança nem vira erro** (2026-12-29): o null segue na cadeia, e cabe ao dev testá-lo com
+  `NotNull()`. Assim, `.Modify(x => x ?? value!).That(v => v.NotNull()).Modify(...)` pode ser escrito.
+- **Numa cadeia cancelada, o lambda do `That` é chamado, mas as regras não são avaliadas** (2026-12-29): um argumento
+  inválido lança sempre, com qualquer valor de entrada (D21).
 
 Protótipo verificado no .NET 10, com sobrecargas de `Modify` em classes estáticas separadas por `class`/`struct`, sem
 ambiguidade:
@@ -534,6 +538,16 @@ em 130 ms. O PublicApiGenerator leu os tipos genéricos do protótipo.
 - Meta de cobertura: o teste de mutação (D23) já mostra o código sem teste.
 - Snapshots para tudo: é fácil aprovar uma mudança errada sem ler. Só a API pública usa arquivo aprovado.
 - Mocks: a biblioteca quase não tem dependências para simular.
+
+### D25. `Filled` crítico por natureza
+
+**Decisão (2026-12-29)**: `Filled` é o `NotNull` das strings. Com null, `""` ou só espaços, registra um erro crítico e para
+o ramo, porque quem usa só precisa saber que o valor não está preenchido. Substitui a decisão anterior (erro normal, com
+o null trocado por `""`), e a troca do null sai do código. Um `Modify` depois do `Filled` nunca recebe um texto não
+preenchido vindo dele (`Filled` + `int.Parse` sobre `"   "` não lança).
+
+**Alternativa descartada**: manter o erro normal e escrever `.Filled().Critical()` para parar. Quem esquece o `.Critical()`
+recebe erros redundantes ou uma exceção no `Modify`.
 
 ## Risks / Trade-offs
 

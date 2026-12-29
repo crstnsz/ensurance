@@ -15,7 +15,7 @@ Cada erro SHALL expor `Name`, `Path`, `Message`, `Code` e `IsCritical`. O erro M
 #### Scenario: Campos do erro
 - **GIVEN** `nome = ""` e `nome.Ensure().That(n => n.Filled())`
 - **WHEN** o resultado é obtido com `ToResult()`
-- **THEN** o erro tem `Name = "nome"`, `Path = "nome"`, `Code = "Ensure.Filled"`, `IsCritical = false` e um `Message` preenchido
+- **THEN** o erro tem `Name = "nome"`, `Path = "nome"`, `Code = "Ensure.Filled"`, `IsCritical = true` e um `Message` preenchido
 
 #### Scenario: Valor tentado não fica no erro
 - **GIVEN** `senha = "abc"` e `senha.Ensure().That(s => s.MinLength(8))`

@@ -38,10 +38,9 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
   - a biblioteca não tenta inferir nomes amigáveis. Para expor um campo ao usuário final, o desenvolvedor usa sempre
     `o.Name("...")` e assume a responsabilidade pelo que é mostrado. Segurança: evita expor a sintaxe do código.
 - Null:
-  - **todo passo ignora null, exceto o `NotNull` e o `Filled`**. `Filled` = `!string.IsNullOrWhiteSpace`: com null, gera
-    um erro **normal** e troca o valor por `string.Empty` para o resto da cadeia (o tipo vira não anulável); para parar
-    no null, usa-se `NotNull`: regras, `Member`, `Each`, `When` e `Must` não executam sobre um valor
-    atual null (um seletor nunca roda sobre um pai null). Quem quer exigir o valor usa `NotNull()`. Campo sem `NotNull` é opcional: só é validado se vier preenchido;
+  - **todo passo ignora null, exceto o `NotNull` e o `Filled`**. `Filled` = `!string.IsNullOrWhiteSpace`: é o
+    `NotNull` das strings, crítico por natureza, e torna o tipo não anulável (design D25). Regras, `Member`, `Each`,
+    `When` e `Must` não executam sobre um valor atual null (um seletor nunca roda sobre um pai null). Quem quer exigir o valor usa `NotNull()`. Campo sem `NotNull` é opcional: só é validado se vier preenchido;
   - o `NotNull` fica **dentro** do `That`. O tipo não-nulo é inferido pelo retorno do lambda, por um **marcador de
     nullability** (design D3): `Rules<string, MaybeNull, …>` → `NotNull()` → `Rules<string, NotNull, …>`, então `That`
     devolve uma cadeia de `string`. Vale também para `int?` → `int`, sem `Modify`. Para tipos de referência, a entrada
@@ -52,7 +51,7 @@ A **Ensurance** (nome do projeto; a pasta ainda se chama `ensure-that`) serve ao
 - Gravidade:
   - **Erro crítico**: para o ramo inteiro (se `input` é null, nada mais é testado).
   - **Erro normal**: é registrado e a validação continua, então os erros acumulam.
-  - Regras **críticas por natureza** (ex.: `NotNull`) são fixas como críticas e não podem ser rebaixadas.
+  - Regras **críticas por natureza** (`NotNull` e `Filled`) são fixas como críticas e não podem ser rebaixadas.
   - As demais são normais por padrão e podem virar críticas na chamada (`.Critical()`).
   - **Cada `That` é um ramo** (item 6 da revisão, decidido em 2026-12-23): um crítico de regra cancela o resto daquele
     `That` e todos os `Modify` seguintes (revisto em 2026-12-24); um `That` antes do próximo `Modify` começa

@@ -95,8 +95,8 @@ validação.
 - **THEN** uma `ArgumentException` sobe
 
 ### Requirement: Gravidade das regras
-`NotNull` SHALL ser a única regra embutida crítica por natureza; a sua gravidade MUST NOT ser rebaixada. Todas as demais
-regras embutidas SHALL ser normais por padrão e MUST poder ser marcadas como críticas na chamada com `.Critical()`.
+`NotNull` e `Filled` SHALL ser as únicas regras embutidas críticas por natureza; a sua gravidade MUST NOT ser rebaixada.
+Todas as demais regras embutidas SHALL ser normais por padrão e MUST poder ser marcadas como críticas na chamada com `.Critical()`.
 
 #### Scenario: NotNull para a cadeia
 - **GIVEN** `x.NotNull().MinLength(3)` com o valor null
@@ -210,32 +210,35 @@ O catálogo SHALL incluir `True()` e `False()` para `bool` e `bool?`.
 - **THEN** existe o erro `Ensure.True`
 
 ### Requirement: Regra Filled
-O catálogo SHALL incluir `Filled()` para string, equivalente a `!string.IsNullOrWhiteSpace(valor)`, e é a segunda
-exceção à regra do null. Com null, `Filled()` MUST falhar com um erro **normal** e MUST substituir o valor por
-`string.Empty` para o restante da cadeia, que enxerga o tipo como não anulável (`string?` → `string`). `Filled()`
-MUST NOT ser crítico por natureza; para parar o ramo com null, usa-se `NotNull()`.
+O catálogo SHALL incluir `Filled()` para string: é o `NotNull` das strings, equivalente a
+`!string.IsNullOrWhiteSpace(valor)`, e é a segunda exceção à regra do null. Com null, `""` ou só espaços, `Filled()` MUST
+falhar com um único erro **crítico**, porque basta saber que o valor não está preenchido. O valor MUST NOT ser
+substituído. O restante da cadeia enxerga o tipo como não anulável (`string?` → `string`).
 
 #### Scenario: Filled com null
 - **GIVEN** `string? nome = null` e `nome.Ensure().That(n => n.Filled())`
 - **WHEN** a validação roda
-- **THEN** existe o erro `Ensure.Filled`, não crítico
-
-#### Scenario: O null vira vazio para o resto da cadeia
-- **GIVEN** `string? nome = null` e `nome.Ensure().That(n => n.Filled()).Modify(n => n.Trim()).ToResult()`
-- **WHEN** a validação roda
-- **THEN** o `Modify` recebe `""` (e não null), sem `NullReferenceException`
-- **AND** o resultado é inválido, com o erro `Ensure.Filled`
+- **THEN** existe só o erro `Ensure.Filled`, crítico
 
 #### Scenario: Filled sobre null seguido de outra regra
 - **GIVEN** `string? nome = null` e `x.Filled().MinLength(3)`
 - **WHEN** a validação roda
-- **THEN** existem dois erros, `Ensure.Filled` e `Ensure.MinLength` (intencional: o null vira `""`, e `""` também falha
-  no `MinLength`; para ter um erro só, use `NotNull()`)
+- **THEN** existe só o erro `Ensure.Filled`, crítico
+
+#### Scenario: Filled com vazio seguido de outra regra
+- **GIVEN** `nome = ""` e `x.Filled().MinLength(3)`
+- **WHEN** a validação roda
+- **THEN** existe só o erro `Ensure.Filled`, crítico
 
 #### Scenario: Filled com espaços
 - **GIVEN** `nome = "   "` e `x.Filled()`
 - **WHEN** a validação roda
-- **THEN** existe o erro `Ensure.Filled`
+- **THEN** existe só o erro `Ensure.Filled`, crítico
+
+#### Scenario: Filled reprovado impede o Modify
+- **GIVEN** `quantidade = "   "` e `quantidade.Ensure().That(q => q.Filled()).Modify(q => int.Parse(q)).ToResult()`
+- **WHEN** a validação roda
+- **THEN** o `Modify` não é executado, não há `FormatException` e existe só o erro `Ensure.Filled`
 
 #### Scenario: Parar no null com NotNull
 - **GIVEN** `string? nome = null` e `x.NotNull().Filled().MinLength(3)`
