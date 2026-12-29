@@ -27,6 +27,9 @@ public readonly struct Rules<T, N, L>
 
     internal ImmutableList<RawError>? Errors { get; }
 
+    /// <summary>Verdadeiro quando um erro crítico do próprio valor parou o ramo.</summary>
+    internal bool IsStopped => _state == BranchState.Stopped;
+
     /// <summary>
     /// Único ponto de criação de regras embutidas. O predicado nunca recebe null, e a regra é pulada depois de um erro
     /// crítico.

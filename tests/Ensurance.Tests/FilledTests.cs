@@ -75,4 +75,31 @@ public sealed class FilledTests
         var invalid = Assert.IsType<Invalid<string>>(result);
         Assert.Equal(["Ensure.Filled", "Ensure.MinLength"], invalid.Errors.Select(e => e.Code));
     }
+
+    [Fact]
+    public void O_null_vira_vazio_para_o_resto_da_cadeia()
+    {
+        string? nome = null;
+        var received = new List<string>();
+
+        var result = nome.Ensure()
+            .That(n => n.Filled())
+            .Modify(n =>
+            {
+                received.Add(n);
+                return n.Trim();
+            })
+            .ToResult();
+
+        Assert.Equal([""], received);
+        var invalid = Assert.IsType<Invalid<string>>(result);
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.Filled", error.Code);
+    }
+
+    [Fact]
+    public void Filled_muda_o_tipo()
+        => SnippetCompiler.AssertCompiles(
+            parameters: "string? entrada",
+            statements: "string nome = entrada.Ensure().That(n => n.Filled()).Modify(n => n.Trim()).GetOrThrow();");
 }

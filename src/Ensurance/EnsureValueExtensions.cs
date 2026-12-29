@@ -25,7 +25,7 @@ public static class EnsureValueExtensions
         this T value,
         [CallerArgumentExpression(nameof(value))] string expression = "")
         where T : struct
-        => new(value, hasValue: true, expression, errors: null);
+        => new(value, hasValue: true, expression, errors: null, ChainState.Running);
 
     /// <summary>Inicia a validação de um tipo-valor anulável. O nome do valor é o texto da expressão.</summary>
     /// <param name="value">O valor a validar.</param>
@@ -39,7 +39,7 @@ public static class EnsureValueExtensions
         this T? value,
         [CallerArgumentExpression(nameof(value))] string expression = "")
         where T : struct
-        => new(value.GetValueOrDefault(), value.HasValue, expression, errors: null);
+        => new(value.GetValueOrDefault(), value.HasValue, expression, errors: null, ChainState.Running);
 
     /// <summary>Encerra uma cadeia sem <c>NotNull()</c>: o valor do resultado é anulável.</summary>
     /// <example>

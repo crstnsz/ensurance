@@ -4,6 +4,16 @@ namespace Ensurance.Tests;
 public sealed class GetOrThrowTests
 {
     [Fact]
+    public void Valor_valido()
+    {
+        var nome = " Ana ";
+
+        var value = nome.Ensure().That(n => n.Filled()).Modify(n => n.Trim()).GetOrThrow();
+
+        Assert.Equal("Ana", value);
+    }
+
+    [Fact]
     public void Referencia_anulavel_aprovada_devolve_o_valor()
     {
         var codigo = "abc";

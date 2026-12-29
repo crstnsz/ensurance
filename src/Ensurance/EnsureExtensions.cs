@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace Ensurance;
 
-/// <summary>Início e fim de uma validação.</summary>
+/// <summary>Início, transformação e fim de uma validação.</summary>
 /// <example>
 /// <code>
 /// var resultado = nome.Ensure().That(n => n.NotNull()).ToResult();
@@ -24,7 +24,29 @@ public static class EnsureExtensions
         this T? value,
         [CallerArgumentExpression(nameof(value))] string expression = "")
         where T : class
-        => new(value, hasValue: value is not null, expression, errors: null);
+        => new(value, hasValue: value is not null, expression, errors: null, ChainState.Running);
+
+    /// <summary>
+    /// Troca o valor de uma cadeia não anulável pelo transformado, que pode ter outro tipo. Os próximos <c>That</c>
+    /// validam o valor novo. Depois de um erro crítico, a transformação não roda e os estágios seguintes são pulados.
+    /// </summary>
+    /// <param name="ensuring">A cadeia.</param>
+    /// <param name="transform">A transformação. Uma exceção lançada por ela sobe para quem chamou.</param>
+    /// <example>
+    /// <code>
+    /// int idade = texto.Ensure()
+    ///     .That(t => t.NotNull().Matches(@"\A\d{1,3}\z").Critical())
+    ///     .Modify(t => int.Parse(t))
+    ///     .That(i => i.InRange(0, 150))
+    ///     .GetOrThrow();
+    /// </code>
+    /// </example>
+    public static Ensuring<TResult, NotNull> Modify<T, TResult>(
+        this Ensuring<T, NotNull> ensuring,
+        Func<T, TResult> transform)
+        where T : notnull
+        where TResult : notnull
+        => ensuring.Transform(transform);
 
     /// <summary>Encerra uma cadeia sem <c>NotNull()</c> nem <c>Filled()</c>: o valor do resultado é anulável.</summary>
     /// <example>
@@ -47,8 +69,8 @@ public static class EnsureExtensions
     public static EnsureResult<T> ToResult<T>(this Ensuring<T, NotNull> ensuring)
         where T : notnull
         => ensuring.Errors is null
-            // O `!` é seguro: ou o valor entrou como tipo-valor não anulável, ou a regra que mudou o marcador para
-            // NotNull registrou um erro quando ele era null.
+            // O `!` confia no tipo declarado: a regra que mudou o marcador para NotNull registrou um erro se o valor era
+            // null. Só um `Modify` que devolve null deixa um null passar, e cabe ao dev testá-lo com `NotNull()`.
             ? new Valid<T>(ensuring.Value!)
             : new Invalid<T>(ensuring.Errors);
 
@@ -81,7 +103,7 @@ public static class EnsureExtensions
     public static T GetOrThrow<T>(this Ensuring<T, NotNull> ensuring)
         where T : notnull
         => ensuring.Errors is null
-            // O `!` é seguro pelo mesmo motivo do `ToResult`.
+            // O `!` confia no tipo declarado, como no `ToResult`.
             ? ensuring.Value!
             : throw new EnsureException(ensuring.Errors);
 }
