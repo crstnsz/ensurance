@@ -393,6 +393,22 @@ MUST continuar não anulável.
 - **THEN** o código compila sem warning e o resultado é `"x"`
 - **AND** sem o `That(a => a.NotNull())`, o compilador emite o warning `CS8600` na atribuição
 
+#### Scenario: Referência para tipo-valor sai não anulável
+- **WHEN** o dev escreve `int r = apelido.Ensure().Modify(a => a?.Length ?? 0).GetOrThrow()` com `string? apelido = null`
+- **THEN** o código compila sem warning e o resultado é 0
+
+#### Scenario: Referência para tipo-valor anulável sai anulável
+- **WHEN** o dev escreve `int? r = apelido.Ensure().Modify(a => a?.Length).That(t => t.Positive()).GetOrThrow()` com `string? apelido = null`
+- **THEN** o código compila sem warning, o `Positive` não é avaliado sobre 0 e o resultado é null
+
+#### Scenario: Tipo-valor anulável continua anulável
+- **WHEN** o dev escreve `int? r = idade.Ensure().Modify(x => x + 1).That(x => x.Positive()).GetOrThrow()` com `int? idade = null`
+- **THEN** o código compila sem warning, o `Positive` não é avaliado sobre 0 e o resultado é null
+
+#### Scenario: Tipo-valor para referência sai anulável
+- **WHEN** o dev escreve `string? r = idade.Ensure().Modify(x => x?.ToString()).That(t => t.MinLength(1)).GetOrThrow()` com `int? idade = null`
+- **THEN** o código compila sem warning, o `MinLength` não é avaliado e o resultado é null
+
 ### Requirement: Zero alocação no caminho válido
 Uma cadeia de `That` com regras embutidas, sem `Member`, `Each` nem `Combine`, terminada em `GetOrThrow()`, MUST NOT
 alocar memória no heap quando o valor é válido. O `ToResult()` MAY alocar só o objeto de resultado (`Valid<T>`).
