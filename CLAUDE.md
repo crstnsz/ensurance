@@ -9,7 +9,7 @@ Biblioteca de guard/validação para .NET 10. Escreva código, specs e mensagens
 # Fluxo
 - Requisitos vivem no OpenSpec (`openspec/changes/<change>/`): proposal, design, specs e tasks.
 - Toda tarefa de código é implementada pela skill `/ciclo`, nunca pela `openspec-apply-change`:
-  testes → validador → congela → código → refatora → validador → verifica → commit.
+  testes → validador → congela → código → refatora → validador → revisão do usuário → verifica → commit.
   - Regras de código: `.claude/ciclo/regras-de-codigo.md`. Validador: agente `.claude/agents/validador.md`.
   - Os hooks em `.claude/settings.json` bloqueiam código de produção fora do ciclo e testes congelados.
 - Os arquivos do ciclo (`.claude/ciclo/`, `.claude/skills/ciclo/`, `.claude/agents/`, `.claude/settings*.json`) só o

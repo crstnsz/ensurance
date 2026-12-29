@@ -1,6 +1,6 @@
 ---
 name: ciclo
-description: Implementa uma tarefa do tasks.md de uma change OpenSpec em ciclo TDD controlado — escreve os testes, valida os testes com um revisor independente, congela, escreve o código, refatora contra as regras de código, valida o código com um revisor independente, roda os testes, marca a tarefa e faz o commit. Use sempre que for implementar tarefas de uma change (no lugar de editar código direto).
+description: Implementa uma tarefa do tasks.md de uma change OpenSpec em ciclo TDD controlado — escreve os testes, valida os testes com um revisor independente, congela, escreve o código, refatora contra as regras de código, valida o código com um revisor independente, espera o usuário revisar e liberar, roda os testes, marca a tarefa e faz o commit. Use sempre que for implementar tarefas de uma change (no lugar de editar código direto).
 argument-hint: "[change] [tarefa]"
 ---
 
@@ -65,10 +65,20 @@ VERDE e no REFATORAR os testes ficam congelados por hash. Não tente contornar (
   sozinho.
 - **Validação do código**: ao terminar, rode o validador no momento `CÓDIGO` (seção "Validador").
 
-## 6. Verificar, marcar e commitar
+## 6. Revisão do usuário
 - Só com o validador do código APROVADO (ou com os bloqueantes resolvidos pelo usuário).
+- **Pare antes do `verificar`** e avise que as alterações estão prontas para revisão: tarefa, arquivos alterados
+  (`git status --short`), resultado do `dotnet test`, vereditos, sugestões e dúvidas dos validadores. Diga que o ciclo
+  aguarda a liberação. O hook de parada lembra do `verificar` nesta fase: responda que a espera é pela revisão do
+  usuário e não rode o `verificar`.
+- Só a liberação explícita do usuário leva ao passo 7. Pergunta ou comentário não é liberação.
+- Se ele pedir ajustes: faça-os ainda no REFATORAR, rode `dotnet test` e pare de novo para revisão. Se o ajuste
+  exigir mudar um teste, peça para ele rodar `descongelar`.
+
+## 7. Verificar, marcar e commitar
+- Só com a liberação do usuário (passo 6).
 - `python3 .claude/ciclo/ciclo.py verificar`: confere os hashes, roda a suíte inteira e marca `- [x]` no `tasks.md`.
-- **Commit** (autorizado pelo usuário em 2026-12-23, só para isto): `git add -A` e `git commit` com a mensagem
+- **Commit** (só depois da liberação do passo 6, uma por tarefa): `git add -A` e `git commit` com a mensagem
   `tarefa <número>: <descrição curta da tarefa>`, terminada pela linha de atribuição de commits vigente na sessão.
   O commit inclui o código, os testes, o `tasks.md` marcado e os pareceres. **Nunca** faça push, amend, rebase ou
   commit fora deste passo.
@@ -113,7 +123,7 @@ Um revisor independente, com contexto limpo, em dois momentos: `TESTES` (passo 2
      REFATORAR), e rode a rodada 2 com um validador novo.
    - REPROVADO na rodada 2, ou um bloqueante de que você discorda, ou um bloqueante que só se resolve mudando um teste
      congelado → **pare** e leve ao usuário: o apontamento, o arquivo de parecer e a sua posição.
-   - Sugestões e dúvidas nunca são aplicadas sozinhas: vão para o relatório do passo 6.
+   - Sugestões e dúvidas nunca são aplicadas sozinhas: vão para o aviso do passo 6 e o relatório do passo 7.
 
 Para desistir de um ciclo sem marcar a tarefa: `python3 .claude/ciclo/ciclo.py abortar` (e `git status` mostra o que
 ficou na árvore, para o usuário decidir).
