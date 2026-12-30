@@ -44,4 +44,6 @@ A task **2.5** (documentação em `docs/`), marcada "(sem teste)": só o usuári
 - Ambiente: revisar o peso do ciclo depois das 3–4 primeiras tasks (pelos pareceres); hook de parada que força uma
   volta extra quando a skill manda parar; permissões do `openspec`; verificação de formatação depois da task 1.1.
 - Antes de publicar: confirmar o ID `Ensurance` no nuget.org e reservar o prefixo `Ensurance.*`.
+- Antes de publicar: tirar o caminho local das DLLs (elas guardam o caminho completo do `.pdb`, com o usuário da
+  máquina), com `ContinuousIntegrationBuild=true` ou `PathMap`, e conferir as DLLs do `.nupkg`.
 - `InRange` com limite null não tem teste (`mutacao/1.5.md`).
