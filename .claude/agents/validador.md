@@ -77,4 +77,6 @@ DÚVIDAS
 - **Sugestão**: melhora, mas nada exige.
 - **Dúvida**: ambiguidade da spec ou da tarefa; vai para o usuário.
 - REPROVADO se houver pelo menos um bloqueante. Seções vazias ficam com "nenhum".
+- Cite os arquivos sempre pelo caminho relativo à raiz do repositório (ex.: `src/Ensurance/Rules.cs:35`), nunca pelo
+  caminho absoluto: os pareceres são públicos e o caminho absoluto revela o usuário da máquina.
 - Responda só com o parecer.
