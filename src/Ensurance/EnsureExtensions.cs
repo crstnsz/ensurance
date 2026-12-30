@@ -2,7 +2,10 @@ using System.Runtime.CompilerServices;
 
 namespace Ensurance;
 
-/// <summary>Início, transformação e fim de uma validação.</summary>
+/// <summary>
+/// Início, transformação e fim de uma validação. Os <c>Modify</c> de uma cadeia anulável que devolvem um tipo-valor ficam
+/// em <see cref="EnsureValueExtensions"/>.
+/// </summary>
 /// <example>
 /// <code>
 /// var resultado = nome.Ensure().That(n => n.NotNull()).ToResult();
@@ -46,7 +49,48 @@ public static class EnsureExtensions
         Func<T, TResult> transform)
         where T : notnull
         where TResult : notnull
-        => ensuring.Transform(transform);
+        // O `!` confia no tipo declarado: um null só chega aqui se um `Modify` anterior o devolveu, e cabe ao dev testá-lo
+        // com `NotNull()` antes do próximo `Modify`.
+        => ensuring.Transform<T, TResult, NotNull>(ensuring.Value!, transform);
+
+    /// <summary>
+    /// Troca a referência de uma cadeia anulável por outra referência. A transformação também roda, e recebe o null,
+    /// quando o valor é null. A saída continua anulável: use <c>NotNull()</c> depois para torná-la não anulável.
+    /// </summary>
+    /// <param name="ensuring">A cadeia.</param>
+    /// <param name="transform">A transformação. Uma exceção lançada por ela sobe para quem chamou.</param>
+    /// <example>
+    /// <code>
+    /// string valido = apelido.Ensure()
+    ///     .Modify(a => a ?? "sem apelido")
+    ///     .That(a => a.NotNull().MaxLength(30))
+    ///     .GetOrThrow();
+    /// </code>
+    /// </example>
+    public static Ensuring<TResult, MaybeNull> Modify<T, TResult>(
+        this Ensuring<T, MaybeNull> ensuring,
+        Func<T?, TResult?> transform)
+        where T : class
+        where TResult : class
+        => ensuring.Transform<T?, TResult, MaybeNull>(ensuring.Value, transform);
+
+    /// <summary>
+    /// Troca o tipo-valor de uma cadeia anulável por uma referência. A transformação também roda, e recebe o null, quando
+    /// o valor é null. A saída continua anulável: use <c>NotNull()</c> depois para torná-la não anulável.
+    /// </summary>
+    /// <param name="ensuring">A cadeia.</param>
+    /// <param name="transform">A transformação. Uma exceção lançada por ela sobe para quem chamou.</param>
+    /// <example>
+    /// <code>
+    /// string? texto = idadeOpcional.Ensure().Modify(i => i?.ToString()).That(t => t.MaxLength(3)).GetOrThrow();
+    /// </code>
+    /// </example>
+    public static Ensuring<TResult, MaybeNull> Modify<T, TResult>(
+        this Ensuring<T, MaybeNull> ensuring,
+        Func<T?, TResult?> transform)
+        where T : struct
+        where TResult : class
+        => ensuring.Transform<T?, TResult, MaybeNull>(ensuring.ToNullable(), transform);
 
     /// <summary>Encerra uma cadeia sem <c>NotNull()</c> nem <c>Filled()</c>: o valor do resultado é anulável.</summary>
     /// <example>
@@ -60,7 +104,10 @@ public static class EnsureExtensions
             ? new Valid<T?>(ensuring.Value)
             : new Invalid<T?>(ensuring.Errors);
 
-    /// <summary>Encerra uma cadeia com <c>NotNull()</c> ou <c>Filled()</c>: o valor do resultado é não anulável.</summary>
+    /// <summary>
+    /// Encerra uma cadeia não anulável (por <c>NotNull()</c>, por <c>Filled()</c> ou por ter um tipo-valor não anulável): o
+    /// valor do resultado é não anulável.
+    /// </summary>
     /// <example>
     /// <code>
     /// EnsureResult&lt;string&gt; resultado = nome.Ensure().That(n => n.NotNull()).ToResult();
@@ -69,8 +116,10 @@ public static class EnsureExtensions
     public static EnsureResult<T> ToResult<T>(this Ensuring<T, NotNull> ensuring)
         where T : notnull
         => ensuring.Errors is null
-            // O `!` confia no tipo declarado: a regra que mudou o marcador para NotNull registrou um erro se o valor era
-            // null. Só um `Modify` que devolve null deixa um null passar, e cabe ao dev testá-lo com `NotNull()`.
+            // O `!` confia no tipo declarado. Se o marcador NotNull veio de uma regra, um valor null já deixou um erro na
+            // lista: o dela ou o do crítico que a pulou. Se veio de um `Modify` para tipo-valor, o valor existe ou a cadeia
+            // foi cancelada por um crítico. Só um `Modify` que devolve null numa cadeia não anulável deixa um null passar,
+            // e cabe ao dev testá-lo com `NotNull()`.
             ? new Valid<T>(ensuring.Value!)
             : new Invalid<T>(ensuring.Errors);
 
@@ -91,8 +140,8 @@ public static class EnsureExtensions
             : throw new EnsureException(ensuring.Errors);
 
     /// <summary>
-    /// Devolve o valor de uma cadeia com <c>NotNull()</c> ou <c>Filled()</c>, que é não anulável, ou lança a exceção com
-    /// os erros.
+    /// Devolve o valor de uma cadeia não anulável (por <c>NotNull()</c>, por <c>Filled()</c> ou por ter um tipo-valor não
+    /// anulável), ou lança a exceção com os erros.
     /// </summary>
     /// <exception cref="EnsureException">A validação tem pelo menos um erro.</exception>
     /// <example>

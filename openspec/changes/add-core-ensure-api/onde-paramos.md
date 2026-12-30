@@ -11,12 +11,15 @@
 - Task 1.5 (Stryker, sem teste) concluída: 47 testes, 76 de 76 mutantes mortos, resultado em `mutacao/1.5.md`.
 - Task 2.1 implementada: `.Critical()` em `RuleModifiers` (design D10), com teste de propriedade em CsCheck.
 - Task 2.2 implementada: `Modify` em cadeias não anuláveis, com commit.
-- Task 2.2.1 implementada: `Filled` crítico por natureza, sem trocar o null (design D25); 64 testes passando.
+- Task 2.2.1 implementada: `Filled` crítico por natureza, sem trocar o null (design D25).
+- Task 2.3 implementada: `Modify` em cadeias que podem ser null, com seis sobrecargas (design D11); 74 testes passando.
 
 ## Próxima ação
-Pelo `/ciclo`, a task **2.3** (`Modify` em cadeias que podem ser null, design D11).
+Pelo `/ciclo`, a task **2.4** (analisador `ENS001`, design D17).
 
 ## Pendências
+- Para a 2.6 (decidido pelo usuário; pareceres `2.3-testes-2.md` e `2.3-codigo-1.md`): testar o `Modify` em cadeia
+  anulável depois de um crítico, e com valor presente nas saídas e entradas de tipo-valor anulável.
 - Dos pareceres da 2.2.1 (`2.2.1-testes-1.md`, `2.2.1-codigo-1.md`), sem decisão do usuário: nota em `mutacao/1.5.md`
   sobre o teste renomeado; `Rules.Value`/`HasValue` como `private`; cenário para "o valor não é substituído"; citar o
   `Filled` em "WithMessage em regras críticas por natureza" (ensure-errors).
@@ -31,6 +34,4 @@ Pelo `/ciclo`, a task **2.3** (`Modify` em cadeias que podem ser null, design D1
 - Ambiente: revisar o peso do ciclo depois das 3–4 primeiras tasks (pelos pareceres); hook de parada que força uma
   volta extra quando a skill manda parar; permissões do `openspec`; verificação de formatação depois da task 1.1.
 - Antes de publicar: confirmar o ID `Ensurance` no nuget.org e reservar o prefixo `Ensurance.*`.
-- Sugestão S2 de `pareceres/1.4-codigo-2.md`: o comentário do `!` em `EnsureExtensions.cs` ainda não diz que, depois de um
-  crítico, quem garante o erro é o crítico anterior. Corrigir no próximo ciclo que tocar o arquivo.
 - `InRange` com limite null não tem teste (`mutacao/1.5.md`).

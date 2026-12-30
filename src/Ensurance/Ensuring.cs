@@ -45,18 +45,40 @@ public readonly struct Ensuring<T, N>
     /// <summary>
     /// Troca o valor pelo transformado. Depois de um erro crítico, a transformação não roda e a cadeia é cancelada.
     /// </summary>
-    internal Ensuring<TResult, N> Transform<TResult>(Func<T, TResult> transform)
+    /// <typeparam name="TInput">O tipo que a transformação recebe: <c>T</c> ou a sua forma anulável.</typeparam>
+    /// <typeparam name="TResult">Tipo do valor novo.</typeparam>
+    /// <typeparam name="TNullability">Marcador de nullability da saída.</typeparam>
+    internal Ensuring<TResult, TNullability> Transform<TInput, TResult, TNullability>(
+        TInput input,
+        Func<TInput, TResult?> transform)
         where TResult : notnull
         => _state == ChainState.Running
-            // O `!` confia no tipo declarado: um null só chega aqui se um `Modify` anterior o devolveu, e cabe ao dev
-            // testá-lo com `NotNull()` antes do próximo `Modify`.
-            ? Replace(transform(Value!))
-            : new(value: default, hasValue: false, _path, Errors, ChainState.Cancelled);
+            ? Replace<TResult, TNullability>(transform(input))
+            : Cancel<TResult, TNullability>();
 
-    // Uma transformação que devolve null, apesar do warning do compilador, conta como valor null para as regras.
-    private Ensuring<TResult, N> Replace<TResult>(TResult value)
+    /// <summary>
+    /// O mesmo que <see cref="Transform"/>, para uma transformação que devolve um tipo-valor anulável.
+    /// </summary>
+    internal Ensuring<TResult, MaybeNull> TransformToNullable<TInput, TResult>(
+        TInput input,
+        Func<TInput, TResult?> transform)
+        where TResult : struct
+        => _state == ChainState.Running
+            ? ReplaceNullable(transform(input))
+            : Cancel<TResult, MaybeNull>();
+
+    // Uma transformação que devolve null conta como valor null para as regras, mesmo numa cadeia não anulável.
+    private Ensuring<TResult, TNullability> Replace<TResult, TNullability>(TResult? value)
         where TResult : notnull
         => new(value, hasValue: value is not null, _path, Errors, _state);
+
+    private Ensuring<TResult, MaybeNull> ReplaceNullable<TResult>(TResult? value)
+        where TResult : struct
+        => new(value.GetValueOrDefault(), value.HasValue, _path, Errors, _state);
+
+    private Ensuring<TResult, TNullability> Cancel<TResult, TNullability>()
+        where TResult : notnull
+        => new(value: default, hasValue: false, _path, Errors, ChainState.Cancelled);
 
     private Ensuring<T, TNullability> Continue<TNullability, TStep>(Rules<T, TNullability, TStep> rules)
         => new(
