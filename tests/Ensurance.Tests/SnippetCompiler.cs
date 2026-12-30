@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Ensurance.Tests;
 
@@ -33,7 +34,33 @@ internal static class SnippetCompiler
         return diagnostic;
     }
 
+    /// <summary>
+    /// Exige que o trecho compile sem erros nem warnings e que o analisador gere o erro <c>ENS001</c> só nas
+    /// expressões esperadas, na ordem.
+    /// </summary>
+    internal static async Task AssertDiscards(string[] expectedExpressions, string parameters, string statements)
+    {
+        var compilation = Compile(parameters, statements);
+        Assert.Empty(WarningsAndErrors(compilation));
+
+        var diagnostics = await compilation.WithAnalyzers(AnalyzerLoader.Load()).GetAnalyzerDiagnosticsAsync();
+
+        Assert.All(diagnostics, static d => Assert.Equal(("ENS001", DiagnosticSeverity.Error), (d.Id, d.Severity)));
+        Assert.Equal(
+            expectedExpressions,
+            diagnostics.OrderBy(static d => d.Location.SourceSpan.Start).Select(SourceTextOf));
+    }
+
+    private static string SourceTextOf(Diagnostic diagnostic)
+        => diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan);
+
     private static ImmutableArray<Diagnostic> Diagnose(string parameters, string statements)
+        => WarningsAndErrors(Compile(parameters, statements));
+
+    private static ImmutableArray<Diagnostic> WarningsAndErrors(CSharpCompilation compilation)
+        => [.. compilation.GetDiagnostics().Where(static d => d.Severity >= DiagnosticSeverity.Warning)];
+
+    private static CSharpCompilation Compile(string parameters, string statements)
     {
         var source = $$"""
             using System;
@@ -48,14 +75,12 @@ internal static class SnippetCompiler
             }
             """;
 
-        var compilation = CSharpCompilation.Create(
+        return CSharpCompilation.Create(
             assemblyName: "Snippet",
             syntaxTrees: [CSharpSyntaxTree.ParseText(source)],
             references: References,
             options: new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));
-
-        return [.. compilation.GetDiagnostics().Where(static d => d.Severity >= DiagnosticSeverity.Warning)];
     }
 }

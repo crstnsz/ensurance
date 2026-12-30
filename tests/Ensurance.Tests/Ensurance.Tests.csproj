@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Ensurance/Ensurance.csproj" />
+    <ProjectReference Include="../../src/Ensurance.Analyzers/Ensurance.Analyzers.csproj" />
   </ItemGroup>
 
 </Project>

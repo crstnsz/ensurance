@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Ensurance.Analyzers/Ensurance.Analyzers.csproj" />
     <Project Path="src/Ensurance/Ensurance.csproj" />
   </Folder>
   <Folder Name="/tests/">
