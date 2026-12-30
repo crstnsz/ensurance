@@ -38,3 +38,5 @@
 {"quando": "2026-12-29T21:23:05", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "2.4"}
 {"quando": "2026-12-29T21:49:06", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "2.5"}
 {"quando": "2026-12-29T21:52:05", "evento": "concluir-sem-teste", "tarefa": "2.5", "motivo": "documentação revisada"}
+{"quando": "2026-12-29T21:54:57", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "2.6"}
+{"quando": "2026-12-29T22:00:03", "evento": "concluir-sem-teste", "tarefa": "2.6", "motivo": "93 testes; biblioteca 85 de 86 e analisador 21 de 25 mutantes mortos (mutacao/2.6.md)"}

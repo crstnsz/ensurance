@@ -38,17 +38,33 @@ internal static class SnippetCompiler
     /// Exige que o trecho compile sem erros nem warnings e que o analisador gere o erro <c>ENS001</c> só nas
     /// expressões esperadas, na ordem.
     /// </summary>
-    internal static async Task AssertDiscards(string[] expectedExpressions, string parameters, string statements)
+    internal static async Task AssertDiscards(
+        string[] expectedExpressions,
+        string parameters,
+        string statements,
+        string header = "")
     {
-        var compilation = Compile(parameters, statements);
-        Assert.Empty(WarningsAndErrors(compilation));
-
-        var diagnostics = await compilation.WithAnalyzers(AnalyzerLoader.Load()).GetAnalyzerDiagnosticsAsync();
+        var diagnostics = await Analyze(parameters, statements, header);
 
         Assert.All(diagnostics, static d => Assert.Equal(("ENS001", DiagnosticSeverity.Error), (d.Id, d.Severity)));
         Assert.Equal(
             expectedExpressions,
             diagnostics.OrderBy(static d => d.Location.SourceSpan.Start).Select(SourceTextOf));
+    }
+
+    /// <summary>
+    /// Exige que o trecho compile sem erros nem warnings e devolve os diagnósticos do analisador. O cabeçalho vai no
+    /// início do arquivo, onde o compilador reconhece o código gerado.
+    /// </summary>
+    internal static async Task<ImmutableArray<Diagnostic>> Analyze(
+        string parameters,
+        string statements,
+        string header = "")
+    {
+        var compilation = Compile(parameters, statements, header);
+        Assert.Empty(WarningsAndErrors(compilation));
+
+        return await compilation.WithAnalyzers(AnalyzerLoader.Load()).GetAnalyzerDiagnosticsAsync();
     }
 
     private static string SourceTextOf(Diagnostic diagnostic)
@@ -60,9 +76,10 @@ internal static class SnippetCompiler
     private static ImmutableArray<Diagnostic> WarningsAndErrors(CSharpCompilation compilation)
         => [.. compilation.GetDiagnostics().Where(static d => d.Severity >= DiagnosticSeverity.Warning)];
 
-    private static CSharpCompilation Compile(string parameters, string statements)
+    private static CSharpCompilation Compile(string parameters, string statements, string header = "")
     {
         var source = $$"""
+            {{header}}
             using System;
             using Ensurance;
 

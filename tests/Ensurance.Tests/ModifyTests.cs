@@ -80,4 +80,31 @@ public sealed class ModifyTests
         var error = Assert.Single(invalid.Errors);
         Assert.Equal("Ensure.NotNull", error.Code);
     }
+
+    [Fact]
+    public void Critico_impede_o_Modify_em_cadeia_de_referencia_anulavel()
+    {
+        string? texto = "abc";
+
+        var result = texto.Ensure()
+            .That(x => x.Matches(@"\A\d+\z").Critical())
+            .Modify(x => int.Parse(x!))
+            .ToResult();
+
+        var invalid = Assert.IsType<Invalid<int>>(result);
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.Matches", error.Code);
+    }
+
+    [Fact]
+    public void Critico_impede_o_Modify_que_devolve_tipo_valor_anulavel()
+    {
+        int? divisor = 0;
+
+        var result = divisor.Ensure().That(x => x.Positive().Critical()).Modify(x => 100 / x).ToResult();
+
+        var invalid = Assert.IsType<Invalid<int?>>(result);
+        var error = Assert.Single(invalid.Errors);
+        Assert.Equal("Ensure.Positive", error.Code);
+    }
 }

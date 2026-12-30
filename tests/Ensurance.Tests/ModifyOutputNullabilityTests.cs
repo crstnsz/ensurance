@@ -74,4 +74,44 @@ public sealed class ModifyOutputNullabilityTests
             parameters: "int? idade",
             statements: "string r = idade.Ensure().Modify(x => x?.ToString()).GetOrThrow();");
     }
+
+    [Fact]
+    public void Tipo_valor_presente_nao_e_trocado_pelo_padrao()
+    {
+        int? idade = 17;
+
+        int r = idade.Ensure().Modify(x => x ?? 18).GetOrThrow();
+
+        Assert.Equal(17, r);
+    }
+
+    [Fact]
+    public void Referencia_presente_para_tipo_valor_anulavel_mantem_o_valor()
+    {
+        string? apelido = "Ana";
+
+        int? r = apelido.Ensure().Modify(a => a?.Length).That(t => t.Positive()).GetOrThrow();
+
+        Assert.Equal(3, r);
+    }
+
+    [Fact]
+    public void Tipo_valor_anulavel_presente_mantem_o_valor()
+    {
+        int? idade = 17;
+
+        int? r = idade.Ensure().Modify(x => x + 1).That(x => x.Positive()).GetOrThrow();
+
+        Assert.Equal(18, r);
+    }
+
+    [Fact]
+    public void Tipo_valor_presente_para_referencia_mantem_o_valor()
+    {
+        int? idade = 17;
+
+        string? r = idade.Ensure().Modify(x => x?.ToString()).That(t => t.MinLength(1)).GetOrThrow();
+
+        Assert.Equal("17", r);
+    }
 }
