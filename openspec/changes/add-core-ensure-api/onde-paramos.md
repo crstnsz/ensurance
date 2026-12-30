@@ -19,7 +19,8 @@ Pelo `/ciclo`, a task **2.4** (analisador `ENS001`, design D17).
 
 ## Pendências
 - Para a 2.6 (decidido pelo usuário; pareceres `2.3-testes-2.md` e `2.3-codigo-1.md`): testar o `Modify` em cadeia
-  anulável depois de um crítico, e com valor presente nas saídas e entradas de tipo-valor anulável.
+  anulável depois de um crítico, com valor presente nas saídas e entradas de tipo-valor anulável, e com uma exceção na
+  transformação, que deve subir (o cenário "Exceção no Modify" só cobre a cadeia com `NotNull()`).
 - Dos pareceres da 2.2.1 (`2.2.1-testes-1.md`, `2.2.1-codigo-1.md`), sem decisão do usuário: nota em `mutacao/1.5.md`
   sobre o teste renomeado; `Rules.Value`/`HasValue` como `private`; cenário para "o valor não é substituído"; citar o
   `Filled` em "WithMessage em regras críticas por natureza" (ensure-errors).
