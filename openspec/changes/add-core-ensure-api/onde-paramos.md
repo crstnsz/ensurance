@@ -15,11 +15,15 @@
 - Task 2.3 implementada: `Modify` em cadeias que podem ser null, com seis sobrecargas (design D11).
 - Task 2.4 implementada: analisador `ENS001` em `src/Ensurance.Analyzers`, dentro do `.nupkg` (design D17); 79 testes
   passando.
+- Task 2.5 (sem teste): guia em `docs/` (críticos e ramos, `Modify`, null e `ENS001`), com os exemplos compilados e
+  executados.
 
 ## Próxima ação
-A task **2.5** (documentação em `docs/`), marcada "(sem teste)": só o usuário pode concluí-la.
+A task **2.6** (teste de mutação da seção 2), marcada "(sem teste)": só o usuário pode concluí-la.
 
 ## Pendências
+- Da 2.5, sem decisão do usuário: o `README.md` e o XML doc do `Modify` usam `\d` antes do `int.Parse`, mas `\d` aceita
+  dígitos de outros alfabetos (`"٣"`), e o `int.Parse` lança `FormatException`. O guia usa `[0-9]`.
 - Para a 2.6 (decidido pelo usuário; pareceres `2.3-testes-2.md` e `2.3-codigo-1.md`): testar o `Modify` em cadeia
   anulável depois de um crítico, com valor presente nas saídas e entradas de tipo-valor anulável, e com uma exceção na
   transformação, que deve subir (o cenário "Exceção no Modify" só cobre a cadeia com `NotNull()`).
