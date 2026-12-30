@@ -48,7 +48,9 @@ Normalização do seletor, feita **só quando há erro** (o texto bruto é guard
    não vira `Nomeasstring`, e literais não mudam (revisto em 2026-12-24, item 24 da revisão).
 3. Se o corpo começa com o parâmetro seguido de um acesso a membro (`.`, `?.`, `!.`), remove o parâmetro e o acesso.
    Senão, usa o corpo inteiro (proposal: `x => Calcula(x)` → `Calcula(x)`).
-4. No restante do corpo, `?.` e `!.` viram `.` (`x => x.Entrega?.Cep` → `Entrega.Cep`).
+4. No restante do corpo, os operadores de null somem antes de `.`, antes de `[` e no fim: `x => x.Entrega?.Cep` →
+   `Entrega.Cep`, `x => x.Itens![0]` → `Itens[0]`, `x => x.Entrega!` → `Entrega` (revisto em 2026-12-29: o `Path` não
+   muda conforme o compilador exija ou não o `!`).
 
 **Alternativas descartadas**
 - `Expression<Func<T, TM>>`: dá a árvore pronta, mas compilar a expressão custa caro a cada chamada e alocaria no

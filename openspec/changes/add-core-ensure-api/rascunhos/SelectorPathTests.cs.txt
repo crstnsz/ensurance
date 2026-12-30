@@ -1,0 +1,74 @@
+namespace Ensurance.Tests;
+
+/// <summary>Normalização do texto do seletor (design D1), usada no caminho dos membros.</summary>
+public sealed class SelectorPathTests
+{
+    [Theory]
+    [InlineData("x => x.Nome", "Nome")]
+    [InlineData("x => x.Entrega.Cep", "Entrega.Cep")]
+    public void Corpo_sem_o_parametro_do_lambda(string selector, string expected)
+        => AssertPath(selector, expected);
+
+    [Theory]
+    [InlineData("item => item.Nome", "Nome")]
+    [InlineData("(x) => x.Nome", "Nome")]
+    [InlineData("static x => x.Nome", "Nome")]
+    [InlineData("(Foo x) => x.Nome", "Nome")]
+    [InlineData("static (Foo item) => item.Nome", "Nome")]
+    public void Formas_de_declarar_o_parametro(string selector, string expected)
+        => AssertPath(selector, expected);
+
+    [Theory]
+    [InlineData("x => x?.Nome", "Nome")]
+    [InlineData("x => x!.Nome", "Nome")]
+    [InlineData("x => x.Entrega?.Cep", "Entrega.Cep")]
+    [InlineData("x => x.Entrega!.Cep", "Entrega.Cep")]
+    [InlineData("x => x.Itens?[0]", "Itens[0]")]
+    [InlineData("x => x.Itens![0]", "Itens[0]")]
+    [InlineData("x => x.Entrega!", "Entrega")]
+    public void Operadores_de_null_somem(string selector, string expected)
+        => AssertPath(selector, expected);
+
+    [Theory]
+    [InlineData("x =>   x .Nome", "Nome")]
+    [InlineData("x => x. Entrega . Cep", "Entrega.Cep")]
+    [InlineData("x => x.Entrega ?. Cep", "Entrega.Cep")]
+    [InlineData("x => x.Entrega !. Cep", "Entrega.Cep")]
+    [InlineData("x => x\n    .Entrega\n    .Cep", "Entrega.Cep")]
+    public void Espacos_em_volta_dos_acessos_somem(string selector, string expected)
+        => AssertPath(selector, expected);
+
+    [Theory]
+    [InlineData("x => x.Nome as string", "Nome as string")]
+    [InlineData("x => x.A + x.B", "A + x.B")]
+    public void Espacos_internos_sao_mantidos(string selector, string expected)
+        => AssertPath(selector, expected);
+
+    [Theory]
+    [InlineData("x => x.Mapa[\"a ?. b\"]", "Mapa[\"a ?. b\"]")]
+    [InlineData("x => x.Mapa[\"a\\\" . b\"]", "Mapa[\"a\\\" . b\"]")]
+    [InlineData("x => x.Partes('\"', \"a . b\")", "Partes('\"', \"a . b\")")]
+    public void Literais_nao_mudam(string selector, string expected)
+        => AssertPath(selector, expected);
+
+    [Theory]
+    [InlineData("x => Calcula(x)", "Calcula(x)")]
+    [InlineData("x => ((Pj)x).Cnpj", "((Pj)x).Cnpj")]
+    [InlineData("x => xis.Nome", "xis.Nome")]
+    [InlineData("x => x", "x")]
+    [InlineData("x => x[0].Nome", "x[0].Nome")]
+    [InlineData("x => !x.Ativo", "!x.Ativo")]
+    public void Corpo_que_nao_comeca_com_acesso_pelo_parametro_fica_inteiro(string selector, string expected)
+        => AssertPath(selector, expected);
+
+    [Fact]
+    public void Lambda_dentro_do_corpo_e_mantido()
+        => AssertPath("x => x.Itens.First(i => i.Ativo).Nome", "Itens.First(i => i.Ativo).Nome");
+
+    private static void AssertPath(string selector, string expected)
+    {
+        var path = SelectorPath.Normalize(selector);
+
+        Assert.Equal(expected, path);
+    }
+}

@@ -21,9 +21,20 @@
   sobreviventes justificados em `mutacao/2.6.md`.
 
 ## Próxima ação
-A task **3.1**, pelo `/ciclo`.
+A task **3.2**, pelo `/ciclo`. Ela absorveu a 3.1 (decisão do usuário em 2026-12-29): a normalização do seletor é testada
+pelo `Path` dos erros do `Member`, sem `InternalsVisibleTo`. O ciclo da 3.1 foi abortado.
+- Ponto de partida em `rascunhos/`: `SelectorPath.cs.txt` (código, passou nos testes da 3.1) e `SelectorPathTests.cs.txt`
+  (casos a reescrever com lambdas reais no `Member`). Apagar a pasta ao concluir a 3.2.
+- **Decidir antes de escrever os testes**: `?[` em seletor com ternário (`3.1-codigo-2.md`, B1). Opções: registrar o limite
+  nos Risks (recomendada); não mexer em `?[` quando houver `:` depois; analisar colchetes e ternários.
+- Casos conferidos só à mão, a incluir nos testes: `[1 .. 3]`, `[.. x.A]`, `> .5m`, `x.Itens! [0]`, `x.Entrega!?.Cep` e os
+  literais `@"..."` e `"""..."""`.
 
 ## Pendências
+- Dos pareceres da 3.1 (`3.1-testes-*.md`, `3.1-codigo-*.md`), sem decisão do usuário:
+  - `x => x` e `x => x[0].Nome` usam o corpo inteiro (D1), mas a spec "Caminho dos membros" pode ser lida de outro jeito.
+  - Sem definição no D1: seletor que não é lambda, espaço antes de `[`, tipo de retorno explícito ou atributo no lambda,
+    `@x` e aspas aninhadas em string interpolada.
 - Da 2.5, sem decisão do usuário: o `README.md` e o XML doc do `Modify` usam `\d` antes do `int.Parse`, mas `\d` aceita
   dígitos de outros alfabetos (`"٣"`), e o `int.Parse` lança `FormatException`. O guia usa `[0-9]`.
 - Dos pareceres da 2.4 (`2.4-testes-1.md`, `2.4-codigo-1.md`, `2.4-codigo-2.md`), sem decisão do usuário:
