@@ -5,7 +5,18 @@ namespace Ensurance;
 /// <summary>Transforma o texto de um seletor (<c>x => x.Entrega?.Cep</c>) no caminho do membro (<c>Entrega.Cep</c>).</summary>
 internal static partial class SelectorPath
 {
-    internal static string Normalize(string selector)
+    /// <summary>O trecho que um membro acrescenta ao caminho do pai: <c>.Entrega.Cep</c>.</summary>
+    internal static string MemberSegment(string selector) => $".{Normalize(selector)}";
+
+    /// <summary>O mesmo que <see cref="MemberSegment"/>, mas vazio quando o seletor devolve o próprio valor.</summary>
+    internal static string CollectionSegment(string selector)
+        => IsIdentity(selector) ? "" : MemberSegment(selector);
+
+    private static bool IsIdentity(string selector)
+        => Lambda().Match(selector) is { Success: true } lambda
+        && CleanAccesses(lambda.Groups["body"].Value) == lambda.Groups["parameter"].Value;
+
+    private static string Normalize(string selector)
         => Lambda().Match(selector) is { Success: true } lambda
             ? WithoutParameter(CleanAccesses(lambda.Groups["body"].Value), lambda.Groups["parameter"].Value)
             : CleanAccesses(selector);

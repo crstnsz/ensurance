@@ -55,23 +55,25 @@ public readonly struct Rules<T, N, L>
         };
 
     /// <summary>
-    /// Único ponto por onde os erros de um membro sobem. O membro não é validado quando o valor é null nem depois de um erro
-    /// crítico, e um crítico dele não para este ramo.
+    /// Único ponto por onde os erros de um filho (membro ou itens de uma coleção) sobem. O filho não é validado quando o
+    /// valor é null nem depois de um erro crítico, e um crítico dele não para este ramo.
     /// </summary>
     /// <typeparam name="TState">Argumentos do ramo, entregues à função sem closure.</typeparam>
     /// <param name="state">Os argumentos do ramo.</param>
-    /// <param name="validate">Valida o membro e devolve os erros dele, com o caminho relativo ao membro.</param>
-    /// <param name="selector">O texto do seletor, que vira o trecho do membro no caminho.</param>
-    internal Rules<T, N, Step.None> ValidateMember<TState>(
+    /// <param name="validate">Valida o filho e devolve os erros dele, com o caminho relativo ao filho.</param>
+    /// <param name="selector">O texto do seletor do filho.</param>
+    /// <param name="toSegment">Transforma o texto do seletor no trecho do filho no caminho. Só roda quando há erro.</param>
+    internal Rules<T, N, Step.None> ValidateChild<TState>(
         TState state,
         Func<T, TState, ImmutableList<RawError>?> validate,
-        string selector)
+        string selector,
+        Func<string, string> toSegment)
         => (IsStopped, HasValue, Value) switch
         {
             (false, true, { } value) => new(
                 Value,
                 HasValue,
-                ErrorCollector.AppendMember(Errors, validate(value, state), selector),
+                ErrorCollector.AppendChild(Errors, validate(value, state), selector, toSegment),
                 BranchState.Running),
             _ => new(Value, HasValue, Errors, _state),
         };

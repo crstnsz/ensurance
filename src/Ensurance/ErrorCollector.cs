@@ -11,15 +11,17 @@ internal static class ErrorCollector
     internal static ImmutableList<RawError> PromoteLast(ImmutableList<RawError> errors)
         => errors.SetItem(errors.Count - 1, errors[^1] with { IsCritical = true });
 
-    /// <summary>Acrescenta os erros de um membro aos do pai. O texto do seletor só é normalizado quando há erro.</summary>
-    internal static ImmutableList<RawError>? AppendMember(
+    /// <summary>Acrescenta os erros de um filho aos do pai. O trecho do caminho só é montado quando há erro.</summary>
+    /// <typeparam name="TSource">De onde sai o trecho: o texto do seletor ou o índice do item.</typeparam>
+    internal static ImmutableList<RawError>? AppendChild<TSource>(
         ImmutableList<RawError>? parent,
-        ImmutableList<RawError>? member,
-        string selector)
-        => member is null
+        ImmutableList<RawError>? child,
+        TSource source,
+        Func<TSource, string> toSegment)
+        => child is null
             ? parent
-            : member.Aggregate(
-                (Errors: parent ?? [], Segment: $".{SelectorPath.Normalize(selector)}"),
+            : child.Aggregate(
+                (Errors: parent ?? [], Segment: toSegment(source)),
                 static (state, error) => state with { Errors = state.Errors.Add(error.Rise(state.Segment)) },
                 static state => state.Errors);
 

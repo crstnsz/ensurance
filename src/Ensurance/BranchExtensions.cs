@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace Ensurance;
 
 /// <summary>
-/// Ramos: a validação de uma parte do valor. Os de um membro tipo-valor ficam em <see cref="BranchValueExtensions"/>.
+/// Ramos: a validação de uma parte do valor. Os de um membro ou item tipo-valor ficam em <see cref="BranchValueExtensions"/>.
 /// </summary>
 /// <example>
 /// <code>
@@ -43,9 +43,53 @@ public static class BranchExtensions
     {
         ArgumentNullException.ThrowIfNull(selector);
         ArgumentNullException.ThrowIfNull(member);
-        return rules.ValidateMember(
+        return rules.ValidateChild(
             (Selector: selector, Member: member),
-            static (value, branch) => branch.Member(MemberBranch.OfReference(branch.Selector(value))).Errors,
-            expression);
+            static (value, branch) => branch.Member(ChildBranch.OfReference(branch.Selector(value))).Errors,
+            expression,
+            SelectorPath.MemberSegment);
+    }
+
+    /// <summary>
+    /// Valida cada item de referência de uma coleção num ramo independente. Um erro crítico de um item para só o ramo dele: os
+    /// outros itens e o valor atual continuam. Uma coleção null é ignorada.
+    /// </summary>
+    /// <remarks>A coleção é enumerada uma vez por <c>Each</c>; outras regras de coleção podem enumerá-la de novo.</remarks>
+    /// <param name="rules">As regras do valor atual.</param>
+    /// <param name="selector">
+    /// A coleção, ou <c>x => x</c> quando o valor atual já é ela. O texto do seletor e o índice viram o caminho dos erros. Não
+    /// roda quando o valor é null.
+    /// </param>
+    /// <param name="item">As regras de cada item.</param>
+    /// <param name="expression">Preenchido pelo compilador com o texto do seletor; não informe.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="selector"/> ou <paramref name="item"/> é null, mesmo que o valor também seja.
+    /// </exception>
+    /// <example>
+    /// <code>
+    /// // o erro do quarto item tem Path = "pedido.Itens[3].Nome"
+    /// var resultado = pedido.Ensure()
+    ///     .That(p => p.Each(x => x.Itens, i => i.NotNull().Member(x => x.Nome, n => n.Filled())))
+    ///     .ToResult();
+    /// </code>
+    /// </example>
+    public static Rules<T, N, Step.None> Each<T, N, L, TItem, TNullability, TStep>(
+        this Rules<T, N, L> rules,
+        Func<T, IEnumerable<TItem?>?> selector,
+        Func<Rules<TItem, MaybeNull, Step.None>, Rules<TItem, TNullability, TStep>> item,
+        [CallerArgumentExpression(nameof(selector))] string expression = "")
+        where T : notnull
+        where TItem : class
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        ArgumentNullException.ThrowIfNull(item);
+        return rules.ValidateChild(
+            (Selector: selector, ItemRules: item),
+            static (value, branch) => ItemBranches.Validate(
+                branch.Selector(value),
+                branch.ItemRules,
+                static (element, itemRules) => itemRules(ChildBranch.OfReference(element)).Errors),
+            expression,
+            SelectorPath.CollectionSegment);
     }
 }

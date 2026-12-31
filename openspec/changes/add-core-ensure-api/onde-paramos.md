@@ -22,12 +22,18 @@
 - Task 3.2 implementada: `Member` em `BranchExtensions`/`BranchValueExtensions` (D10), ramo do filho em `MemberBranch`,
   normalização do seletor em `SelectorPath` (D1), argumento null recusado na entrada (D21) e teste de propriedade com
   árvores aleatórias; 117 testes passando.
+- Task 3.3 implementada: `Each(seletor, regras)` (D26) em `BranchExtensions`/`BranchValueExtensions`, itens percorridos em
+  `ItemBranches`; 128 testes passando.
 
 ## Próxima ação
-A task **3.3** (`Each`), pelo `/ciclo`, nas mesmas duas classes do `Member`. A assinatura (`Each(seletor, regras)`,
-design D26) e a recusa de argumento null na entrada (D21) foram decididas em 2026-12-30 e já estão na spec.
+A task **3.4** (`When`), pelo `/ciclo`. Antes dela, o usuário copia e commita a redação nova das regras F7 e R12
+(`Aggregate` com lambda `static` no caminho válido, decidida em 2026-12-30 por causa do `Each`).
 
 ## Pendências
+- Dos pareceres da 3.3 (`3.3-testes-1.md`, `3.3-codigo-1.md`), adiado para a 3.6 pelo usuário:
+  - Falta teste de regras null no `Each` com a coleção null.
+  - Falta teste de que um crítico num item não para o `That` pai nem o `Modify` (conferido só à mão).
+  - Falta teste de alocação do `Each`. Medido à mão em Release: 0 B com `List<T>` e array, 40 B com `HashSet<T>`.
 - Dos pareceres da 3.2 (`3.2-testes-*.md`, `3.2-codigo-*.md`), sem decisão do usuário:
   - A tarefa não cita "Ordem dos erros", "Alocação só no erro", "Código do usuário sempre sobe" nem "Argumentos inválidos
     lançam exceção".
