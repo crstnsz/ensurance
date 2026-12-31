@@ -36,7 +36,7 @@ Os erros MUST aparecer na ordem em que os passos foram declarados, percorrendo a
 mesma lista.
 
 #### Scenario: Ordem de declaração com ramo no meio
-- **GIVEN** `input.Ensure().That(p => p.Member(x => x.Nome, n => n.Filled()).Member(x => x.Itens, i => i.Each(it => it.Positive())).Must(x => x.Total > 0, code: "Total", message: new LocalizedMessage("total")))`
+- **GIVEN** `input.Ensure().That(p => p.Member(x => x.Nome, n => n.Filled()).Each(x => x.Itens, i => i.Positive()).Must(x => x.Total > 0, code: "Total", message: new LocalizedMessage("total")))`
 - **AND** `Nome = ""`, `Itens = [-1, 2, -3]` e `Total = 0`
 - **WHEN** a validação roda
 - **THEN** os erros, em ordem, estão em `input.Nome`, `input.Itens[0]`, `input.Itens[2]` e `input`
@@ -134,7 +134,7 @@ Todo passo de um `That` (regras, `Member`, `Each`, `When`, `Must`) MUST ser igno
 - **THEN** o seletor `x => x.Nome` não é executado e o resultado é válido
 
 #### Scenario: Item null numa coleção
-- **GIVEN** `itens = [item1, null]` e `.Each(i => i.Member(x => x.Preco, p => p.Positive()))`
+- **GIVEN** `itens = [item1, null]` e `.Each(x => x, i => i.Member(x => x.Preco, p => p.Positive()))`
 - **WHEN** a validação roda
 - **THEN** o item null é ignorado, sem `NullReferenceException`
 
@@ -231,7 +231,9 @@ pulado.
 
 ### Requirement: Caminho dos membros
 O caminho de um `Member` MUST ser o caminho do pai + `"."` + o corpo do seletor sem o parâmetro do lambda. Se o corpo não
-começa com o parâmetro, MUST ser usado o corpo inteiro. Nos itens de `Each`, o índice MUST ser acrescentado como `[n]`.
+começa com o parâmetro, MUST ser usado o corpo inteiro. O caminho de um item de `Each` MUST ser o da coleção, montado do
+mesmo jeito a partir do seletor, + `[n]`. Quando o seletor do `Each` devolve o próprio valor (`x => x`), o caminho da
+coleção MUST ser o do valor atual, sem trecho novo.
 
 #### Scenario: Membro simples
 - **WHEN** a validação é `input.Ensure().That(x => x.Member(i => i.id, id => id.Positive()))` e falha
@@ -242,25 +244,61 @@ começa com o parâmetro, MUST ser usado o corpo inteiro. Nos itens de `Each`, o
 - **THEN** o erro tem `Path = "input.Entrega.Cep"`
 
 #### Scenario: Item de coleção
-- **WHEN** o quarto item falha em `.Member(x => x.Itens, i => i.Each(it => it.Member(x => x.Preco, p => p.Positive())))`
+- **WHEN** o quarto item falha em `.Each(x => x.Itens, i => i.Member(x => x.Preco, p => p.Positive()))`
 - **THEN** o erro tem `Path = "input.Itens[3].Preco"`
 
+#### Scenario: Item do próprio valor
+- **WHEN** o segundo item falha em `itens.Ensure().That(l => l.Each(x => x, i => i.Positive()))`
+- **THEN** o erro tem `Path = "itens[1]"`
+- **AND** com `.Member(x => x.Itens, l => l.Each(x => x, i => i.Positive()))` sob `input`, o erro tem `Path = "input.Itens[1]"`
+
 ### Requirement: Each
-`Each(regras)` SHALL aplicar as regras a cada item de uma coleção, como um ramo independente por item. Os erros de todos
-os itens MUST ser acumulados.
+`Each(seletor, regras)` SHALL aplicar as regras a cada item da coleção devolvida pelo seletor, como um ramo independente
+por item. Os erros de todos os itens MUST ser acumulados. Quando o valor atual já é a coleção, o seletor é `x => x`. Uma
+coleção null MUST ser ignorada, como todo valor null.
 
 #### Scenario: Vários itens inválidos
 - **GIVEN** uma lista em que os itens 0 e 3 têm `Quantidade = 0`
-- **WHEN** a validação roda com `.Each(i => i.Member(x => x.Quantidade, q => q.Positive()))`
+- **WHEN** a validação roda com `.Each(x => x.Itens, i => i.Member(x => x.Quantidade, q => q.Positive()))`
 - **THEN** existem erros em `input.Itens[0].Quantidade` e `input.Itens[3].Quantidade`
+
+#### Scenario: Crítico num item não para os outros
+- **GIVEN** `Itens = [null, "", "ab"]` e `.Each(x => x.Itens, i => i.NotNull().MinLength(3))`
+- **WHEN** a validação roda
+- **THEN** existem os erros `Ensure.NotNull` (em `input.Itens[0]`, crítico) e `Ensure.MinLength` (em `input.Itens[1]` e `input.Itens[2]`)
+
+#### Scenario: Coleção null
+- **GIVEN** `Itens = null` e `.Each(x => x.Itens, i => i.NotNull())`
+- **WHEN** a validação roda
+- **THEN** o resultado é válido, sem `NullReferenceException`
+
+### Requirement: Argumentos null no Each
+Como no `Member`, um seletor ou um lambda de regras null é erro de quem escreveu a validação: o `Each` MUST lançar
+`ArgumentNullException` sempre que é chamado, mesmo que o valor atual seja null, que a coleção seja null ou vazia, ou que
+um crítico anterior o fizesse ser pulado.
+
+#### Scenario: Seletor null no Each com valor null
+- **GIVEN** `Pedido? pedido = null` e `.Each(seletor!, i => i.Positive())`, com `seletor` null
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe com `ParamName = "selector"`, e não há erro de validação
+
+#### Scenario: Regras null no Each com coleção vazia
+- **GIVEN** uma coleção vazia e `.Each(x => x.Itens, regras!)`, com `regras` null
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe com `ParamName = "item"`, e não há erro de validação
+
+#### Scenario: Seletor ou regras null no Each depois de um crítico
+- **GIVEN** `nome = ""` e um `Each` com o seletor ou as regras null depois de `n.Filled()`
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe
 
 ### Requirement: Coleções aceitas pelo Each
 `Each` MUST aceitar qualquer `IEnumerable<T>`, inclusive coleções sem índice (`HashSet<T>`) e sequências preguiçosas; o
 índice `[n]` MUST ser a posição na ordem de enumeração. A biblioteca MAY enumerar a coleção mais de uma vez quando
-outras regras de coleção a acompanham (ex.: `NotEmpty().Each(...)`); isso é documentado.
+outras regras de coleção a acompanham (ex.: `NotEmpty().Each(x => x, ...)`); isso é documentado.
 
 #### Scenario: Coleção sem índice
-- **GIVEN** um `HashSet<int>` com os itens `5` e `-1`, nessa ordem de enumeração, e `.Each(i => i.Positive())`
+- **GIVEN** um `HashSet<int>` com os itens `5` e `-1`, nessa ordem de enumeração, e `.Each(x => x, i => i.Positive())`
 - **WHEN** a validação roda
 - **THEN** existe um erro com o índice `[1]` no `Path`
 
@@ -268,7 +306,7 @@ outras regras de coleção a acompanham (ex.: `NotEmpty().Each(...)`); isso é d
 `Each` MUST NOT aceitar lambda de opções na v1: as opções vêm do `Member` que o contém (com `Scope.Subtree`).
 
 #### Scenario: Each sem opções
-- **WHEN** o dev escreve `.Each(i => i.Positive(), o => o.Critical())`
+- **WHEN** o dev escreve `.Each(x => x.Itens, i => i.Positive(), o => o.Critical())`
 - **THEN** o código não compila
 
 ### Requirement: When
@@ -534,7 +572,7 @@ vão no lambda de opções.
 - **THEN** o código não compila (`CS1929`)
 
 #### Scenario: WithMessage depois de Each
-- **WHEN** o dev escreve `.Each(i => i.Positive()).WithMessage("x")`
+- **WHEN** o dev escreve `.Each(x => x.Itens, i => i.Positive()).WithMessage("x")`
 - **THEN** o código não compila
 
 ### Requirement: Nome do ramo
@@ -544,7 +582,7 @@ filhos sem `Name` mantêm o caminho do código. Sem `Name`, o nome do erro MUST 
 houver `Each` aninhados). Fora de um `Each`, `{Index}` MUST ficar literal.
 
 #### Scenario: Index no Name dentro do Each
-- **WHEN** o quarto item falha em `.Member(x => x.Itens, i => i.Each(it => it.Member(x => x.Preco, p => p.Positive(), o => o.Name("itens[{Index}].preco"))))`
+- **WHEN** o quarto item falha em `.Each(x => x.Itens, i => i.Member(x => x.Preco, p => p.Positive(), o => o.Name("itens[{Index}].preco")))`
 - **THEN** o erro tem `Name = "itens[3].preco"` e `Path = "input.Itens[3].Preco"`
 
 #### Scenario: Index fora do Each

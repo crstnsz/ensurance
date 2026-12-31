@@ -480,6 +480,8 @@ O `In` tem três sobrecargas: `ReadOnlySpan<T>` (para `In(["SP", "RJ"])` não al
 no .NET 10: sem a de `T[]`, um array null vira um span vazio e o erro passaria despercebido; com ela, o array
 null chega como null, e a expressão de coleção continua escolhendo o span.
 
+**`Each` (2026-12-30)**: vale o mesmo que no `Member`, inclusive com a coleção null ou vazia.
+
 **Alternativas descartadas**
 - Conferir só quando a regra é avaliada: um campo opcional esconderia o erro até alguém preenchê-lo.
 - Virar erro de validação: culparia o usuário final por um bug do código.
@@ -557,6 +559,33 @@ preenchido vindo dele (`Filled` + `int.Parse` sobre `"   "` não lança).
 
 **Alternativa descartada**: manter o erro normal e escrever `.Filled().Critical()` para parar. Quem esquece o `.Critical()`
 recebe erros redundantes ou uma exceção no `Modify`.
+
+### D26. `Each` com seletor da coleção
+
+**Decisão (2026-12-30)**: a assinatura é `Each(seletor, regras)`, com o seletor no mesmo formato do `Member`:
+
+```csharp
+.Each(x => x.Itens, i => i.Positive())                                  // input.Itens[n]
+.Member(x => x.Itens, l => l.NotEmpty().Each(x => x, i => i.Positive())) // o valor atual já é a coleção: input.Itens[n]
+```
+
+O seletor é um `Func<T, IEnumerable<TItem>?>`. A forma sem ele, `Each(i => i.Positive())`, não compila sobre um
+`IEnumerable<T>` qualquer: o C# não infere `TItem` a partir da restrição `where C : IEnumerable<TItem>` (`CS0411`). Com
+o seletor, o item é inferido pelo tipo que ele devolve.
+
+Verificado num protótipo no .NET 10, sem warnings: `List<int>`, `string[]`, `string?[]`, `List<int?>`, `Queue<int>`,
+`string`, `Dictionary<,>.Values`, `List<List<int>>` com `Each` aninhado e um membro `List<string>?`.
+
+- São três sobrecargas, como no `Member` (D10): item de referência, sempre `MaybeNull`; tipo-valor; e tipo-valor anulável.
+- Quando o corpo do seletor é o próprio parâmetro (`x => x`), a coleção não acrescenta trecho ao `Path`, só o `[n]`. Vale
+  só para o `Each`; o D1 não muda para o `Member`.
+- A coleção é percorrida como `IEnumerable<TItem>`, então o enumerador pode alocar (a spec aceita). O 0 B do D15 foi
+  medido sobre `List<T>` e não vale para esta assinatura.
+
+**Alternativas descartadas**
+- Tipo explícito no lambda (`Each((Rules<int, NotNull, Step.None> i) => ...)`): funciona, mas é verboso e expõe os marcadores.
+- Uma sobrecarga por tipo de coleção: a lista nunca fica completa, e o receptor de item de referência gera warning de
+  nullability (`CS8620`) em `List<string>` ou em `List<string?>`, conforme a anotação.
 
 ## Risks / Trade-offs
 

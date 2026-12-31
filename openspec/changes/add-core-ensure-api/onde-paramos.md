@@ -24,8 +24,8 @@
   árvores aleatórias; 117 testes passando.
 
 ## Próxima ação
-A task **3.3** (`Each`), pelo `/ciclo`, nas mesmas duas classes do `Member`. Recusar argumento null na entrada, como
-o `Member` (D21), é uma decisão a confirmar com o usuário: a spec do `Each` ainda não diz.
+A task **3.3** (`Each`), pelo `/ciclo`, nas mesmas duas classes do `Member`. A assinatura (`Each(seletor, regras)`,
+design D26) e a recusa de argumento null na entrada (D21) foram decididas em 2026-12-30 e já estão na spec.
 
 ## Pendências
 - Dos pareceres da 3.2 (`3.2-testes-*.md`, `3.2-codigo-*.md`), sem decisão do usuário:

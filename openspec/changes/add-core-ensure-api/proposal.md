@@ -347,7 +347,7 @@ app.MapPost("/pedidos", (PedidoDto input) =>
 ```csharp
 .Member(x => x.Itens, itens => itens
     .NotEmpty()
-    .Each(item => item
+    .Each(x => x, item => item   // sem o NotEmpty, bastaria .Each(x => x.Itens, item => ...) (design D26)
         .Member(x => x.Quantidade, q => q.Positive())
         .Member(x => x.Preco,      v => v.GreaterThan(0m))))
 // Path: "input.Itens[3].Preco"
