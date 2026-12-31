@@ -256,6 +256,8 @@ métodos de extensão, então também são públicas, por categoria:
 - as da entrada e da saída da cadeia (`EnsureExtensions`: `Ensure`, `ToResult`...), mais de uma quando as assinaturas
   colidem (D3);
 - uma por família de regras (`NullRules`, `StringRules`..., regra R1);
+- as dos ramos (`BranchExtensions` e `BranchValueExtensions`: `Member`, `Each`), decidida em 2026-12-29. São duas porque as
+  assinaturas para membro de referência e de tipo-valor colidem, como na entrada (D3);
 - a dos modificadores de regra (`RuleModifiers`: `.Critical()`, `.WithMessage()`, `.At()`), decidida em 2026-12-28. São
   extensões, e não membros de `Rules`, para que um modificador fora do lugar dê `CS1929`.
 
@@ -469,6 +471,11 @@ lança a exceção de argumento padrão do .NET. É o mesmo comportamento do `Mu
 não suportado). Limite natural: se o lambda não executa (`Member` sobre pai null, `When` falso, `Each` vazio), nada é
 conferido.
 
+**`Member` (2026-12-30)**: o seletor e o lambda de regras seguem a mesma decisão. O `Member` lança
+`ArgumentNullException` na entrada, antes de olhar o valor ou um crítico anterior. Sem isso, um lambda null passaria em
+silêncio enquanto o pai fosse null. O limite natural vale também para o `Member` pulado depois de um crítico ou de um
+`Modify` cancelado: o lambda dele não executa, então os argumentos das regras de dentro não são conferidos.
+
 O `In` tem três sobrecargas: `ReadOnlySpan<T>` (para `In(["SP", "RJ"])` não alocar), `T[]` e `IEnumerable<T>`. Verificado
 no .NET 10: sem a de `T[]`, um array null vira um span vazio e o erro passaria despercebido; com ela, o array
 null chega como null, e a expressão de coleção continua escolhendo o span.
@@ -577,3 +584,9 @@ recebe erros redundantes ou uma exceção no `Modify`.
 - [D6: o teste de alocação pode ficar instável por causa do JIT na primeira execução] → aquecer antes de medir.
 - [Formatação do código muda o path] → a normalização remove os espaços em volta dos acessos a membro e os operadores de null; comentários dentro do
   seletor não são tratados (caso raro, aceito).
+- [D1: todo `?` antes de `[` é tratado como operador de null, mas num ternário ele pode ser do próprio ternário
+  (`x => x.Flag ? [x.Ids[0]] : x.Lista`), e o `Path` sai deformado] → aceito (2026-12-29): um ternário não aponta para um
+  membro; o dev usa outro seletor ou `o.Name(...)`.
+- [D1: um literal dentro do buraco de uma string interpolada não é reconhecido como literal, e os espaços em volta de um
+  ponto nele somem do `Path` (`$"{x.N(" a . b ")}"` vira `$"{x.N(" a.b ")}"`)] → aceito (2026-12-30): caso raro, que só
+  afeta o texto do `Path`; tratar os buracos complicaria o regex. O dev usa outro seletor ou `o.Name(...)`.

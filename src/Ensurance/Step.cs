@@ -8,7 +8,7 @@ namespace Ensurance;
 /// </example>
 public static class Step
 {
-    /// <summary>Nenhuma regra foi aplicada ainda.</summary>
+    /// <summary>Nenhuma regra foi aplicada ainda, ou o último passo foi um ramo, como o <c>Member</c>.</summary>
     /// <example>
     /// <code>
     /// Func&lt;Rules&lt;string, MaybeNull, Step.None&gt;, Rules&lt;string, NotNull, Step.Rule&gt;&gt; regras = n => n.NotNull();

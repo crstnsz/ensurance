@@ -19,4 +19,17 @@ public sealed class NullabilityInferenceTests
 
         Assert.Equal(30, idade);
     }
+
+    [Fact]
+    public void Tipo_inferido_no_Member()
+    {
+        var input = new Pedido { Entrega = new() { Cep = "50000000" } };
+
+        // `Entrega` é `Endereco?`: como acima, compilar `x => x.Cep` já prova a parte "sem warning" do cenário.
+        var result = input.Ensure()
+            .That(p => p.Member(x => x.Entrega, e => e.NotNull().Member(x => x.Cep, c => c.Filled())))
+            .ToResult();
+
+        Assert.IsType<Valid<Pedido>>(result);
+    }
 }

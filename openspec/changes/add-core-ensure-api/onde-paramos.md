@@ -4,7 +4,7 @@
 > ao encerrar uma sessão com trabalho pela metade, atualize as seções abaixo (o histórico fica no `proposal.md` e
 > nas revisões).
 
-**Atualizado em**: 2026-12-29
+**Atualizado em**: 2026-12-30
 
 ## Estado
 - Tasks 1.1 a 1.4 implementadas pelo ciclo, com commit.
@@ -19,18 +19,25 @@
   executados.
 - Task 2.6 (sem teste): teste de mutação da seção 2, com 14 testes novos; biblioteca 85 de 86, analisador 21 de 25, os
   sobreviventes justificados em `mutacao/2.6.md`.
+- Task 3.2 implementada: `Member` em `BranchExtensions`/`BranchValueExtensions` (D10), ramo do filho em `MemberBranch`,
+  normalização do seletor em `SelectorPath` (D1), argumento null recusado na entrada (D21) e teste de propriedade com
+  árvores aleatórias; 117 testes passando.
 
 ## Próxima ação
-A task **3.2**, pelo `/ciclo`. Ela absorveu a 3.1 (decisão do usuário em 2026-12-29): a normalização do seletor é testada
-pelo `Path` dos erros do `Member`, sem `InternalsVisibleTo`. O ciclo da 3.1 foi abortado.
-- Ponto de partida em `rascunhos/`: `SelectorPath.cs.txt` (código, passou nos testes da 3.1) e `SelectorPathTests.cs.txt`
-  (casos a reescrever com lambdas reais no `Member`). Apagar a pasta ao concluir a 3.2.
-- **Decidir antes de escrever os testes**: `?[` em seletor com ternário (`3.1-codigo-2.md`, B1). Opções: registrar o limite
-  nos Risks (recomendada); não mexer em `?[` quando houver `:` depois; analisar colchetes e ternários.
-- Casos conferidos só à mão, a incluir nos testes: `[1 .. 3]`, `[.. x.A]`, `> .5m`, `x.Itens! [0]`, `x.Entrega!?.Cep` e os
-  literais `@"..."` e `"""..."""`.
+A task **3.3** (`Each`), pelo `/ciclo`, nas mesmas duas classes do `Member`. Recusar argumento null na entrada, como
+o `Member` (D21), é uma decisão a confirmar com o usuário: a spec do `Each` ainda não diz.
 
 ## Pendências
+- Dos pareceres da 3.2 (`3.2-testes-*.md`, `3.2-codigo-*.md`), sem decisão do usuário:
+  - A tarefa não cita "Ordem dos erros", "Alocação só no erro", "Código do usuário sempre sobe" nem "Argumentos inválidos
+    lançam exceção".
+  - O risco do ternário no D1 não cita a exceção do `??`; falta teste para `x.Itens??[]`.
+  - O `?` de um tipo anulável em `string?[]` some do `Path` (`x.Itens as string?[]`): o risco do D1 só cita o ternário.
+  - Para a 3.6: faltam testes de alocação e de exceção no seletor do `Member`.
+  - Para a 3.6: `NotNull()` num membro `int?`.
+  - Para a 3.6: argumento null no `Member` depois de um crítico, nas sobrecargas de referência e de tipo-valor anulável.
+  - Para a 3.6: `Member` num segundo `That` depois de um `NotNull` que falhou.
+  - "Critical antes de qualquer regra" (`CS1929`) ficou sem teste próprio: não tem cenário na spec.
 - Dos pareceres da 3.1 (`3.1-testes-*.md`, `3.1-codigo-*.md`), sem decisão do usuário:
   - `x => x` e `x => x[0].Nome` usam o corpo inteiro (D1), mas a spec "Caminho dos membros" pode ser lida de outro jeito.
   - Sem definição no D1: seletor que não é lambda, espaço antes de `[`, tipo de retorno explícito ou atributo no lambda,
@@ -51,7 +58,6 @@ pelo `Path` dos erros do `Member`, sem `InternalsVisibleTo`. O ciclo da 3.1 foi 
 - Dos pareceres da 2.2 (`2.2-testes-1.md`, `2.2-codigo-1.md`), sem decisão do usuário:
   - O comentário sobre o `Positive` em `ModifyCancellationTests` está errado: ele ignoraria a falta de valor.
   - Faltam cenários: cadeia que começa em tipo-valor, tipo-valor para referência, erros antes e depois do `Modify`.
-- Dois testes de `ModifierPlacementTests` estão com `Skip`; a task 3.2 o retira.
 - Açúcar sintático para a mensagem do `Must` (design D16): avaliar depois do núcleo pronto.
 - Depois da v1 (design D22): argumentos de regras do dev como placeholders; nomes automáticos para APIs.
 - Ambiente: revisar o peso do ciclo depois das 3–4 primeiras tasks (pelos pareceres); hook de parada que força uma

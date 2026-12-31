@@ -40,15 +40,17 @@ internal static class ChainModel
         => state.IsStopped ? state : Evaluate(state, call);
 
     private static State Evaluate(State state, RuleCall call)
-    {
-        var isCritical = call.IsCritical || call.Rule is RuleName.NotNull or RuleName.Filled;
-
-        return IsApproved(call, state.Value)
+        => IsApproved(call, state.Value)
             ? state
-            : state with { Errors = state.Errors.Add(Describe(CodeOf(call.Rule), isCritical)), IsStopped = isCritical };
-    }
+            : state with { Errors = state.Errors.Add(DescribeFailure(call)), IsStopped = StopsBranch(call) };
 
-    private static bool IsApproved(RuleCall call, string? value) => (call.Rule, value) switch
+    internal static bool StopsBranch(RuleCall call)
+        => call.IsCritical || call.Rule is RuleName.NotNull or RuleName.Filled;
+
+    internal static string DescribeFailure(RuleCall call)
+        => Describe(CodeOf(call.Rule), StopsBranch(call));
+
+    internal static bool IsApproved(RuleCall call, string? value) => (call.Rule, value) switch
     {
         (RuleName.NotNull, _)               => value is not null,
         (RuleName.Filled, _)                => value is not null && value.Any(static c => c != ' '),

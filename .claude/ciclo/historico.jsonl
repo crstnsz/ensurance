@@ -44,3 +44,10 @@
 {"quando": "2026-12-29T22:07:44", "evento": "congelar", "tarefa": "3.1", "arquivos": 32}
 {"quando": "2026-12-29T22:08:06", "evento": "refatorar", "tarefa": "3.1"}
 {"quando": "2026-12-29T22:17:01", "evento": "abortar", "tarefa": "3.1", "fase": "refatorar"}
+{"quando": "2026-12-29T22:19:10", "evento": "iniciar", "change": "add-core-ensure-api", "tarefa": "3.2"}
+{"quando": "2026-12-29T22:30:17", "evento": "congelar", "tarefa": "3.2", "arquivos": 44}
+{"quando": "2026-12-29T22:31:07", "evento": "refatorar", "tarefa": "3.2"}
+{"quando": "2026-12-30T21:32:56", "evento": "descongelar", "tarefa": "3.2"}
+{"quando": "2026-12-30T21:37:15", "evento": "congelar", "tarefa": "3.2", "arquivos": 45}
+{"quando": "2026-12-30T21:37:33", "evento": "refatorar", "tarefa": "3.2"}
+{"quando": "2026-12-30T23:17:35", "evento": "concluir", "change": "add-core-ensure-api", "tarefa": "3.2"}

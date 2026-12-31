@@ -15,4 +15,20 @@ public sealed class CriticalInterruptionTests
         Assert.Equal("Ensure.Matches", error.Code);
         Assert.True(error.IsCritical);
     }
+
+    [Fact]
+    public void Critico_para_o_ramo_irmao_continua()
+    {
+        var input = new Pedido { Entrega = null, Nome = "" };
+
+        var result = input.Ensure()
+            .That(p => p
+                .Member(x => x.Entrega, e => e.NotNull().Member(x => x.Cep, c => c.Filled()))
+                .Member(x => x.Nome, n => n.Filled()))
+            .ToResult();
+
+        Assert.Equal(
+            [("input.Entrega", "Ensure.NotNull"), ("input.Nome", "Ensure.Filled")],
+            result.Errors().Select(e => (e.Path, e.Code)));
+    }
 }

@@ -55,6 +55,28 @@ public readonly struct Rules<T, N, L>
         };
 
     /// <summary>
+    /// Único ponto por onde os erros de um membro sobem. O membro não é validado quando o valor é null nem depois de um erro
+    /// crítico, e um crítico dele não para este ramo.
+    /// </summary>
+    /// <typeparam name="TState">Argumentos do ramo, entregues à função sem closure.</typeparam>
+    /// <param name="state">Os argumentos do ramo.</param>
+    /// <param name="validate">Valida o membro e devolve os erros dele, com o caminho relativo ao membro.</param>
+    /// <param name="selector">O texto do seletor, que vira o trecho do membro no caminho.</param>
+    internal Rules<T, N, Step.None> ValidateMember<TState>(
+        TState state,
+        Func<T, TState, ImmutableList<RawError>?> validate,
+        string selector)
+        => (IsStopped, HasValue, Value) switch
+        {
+            (false, true, { } value) => new(
+                Value,
+                HasValue,
+                ErrorCollector.AppendMember(Errors, validate(value, state), selector),
+                BranchState.Running),
+            _ => new(Value, HasValue, Errors, _state),
+        };
+
+    /// <summary>
     /// Torna crítico o erro da última regra e para o ramo. Não faz nada se ela não falhou: o último erro da lista pode
     /// ser de uma regra anterior.
     /// </summary>

@@ -209,6 +209,26 @@ normal), e os erros dos dois compartilham o mesmo caminho.
 - **WHEN** a validação roda
 - **THEN** existem erros em `input.Entrega.Cep` e `input.Cobranca.Cep`
 
+### Requirement: Argumentos null no Member
+Um seletor ou um lambda de regras null é erro de quem escreveu a validação: o `Member` MUST lançar
+`ArgumentNullException` sempre que é chamado, mesmo que o valor atual seja null ou que um crítico anterior o fizesse ser
+pulado.
+
+#### Scenario: Seletor null com valor null
+- **GIVEN** `Pedido? pedido = null` e `.Member(seletor!, n => n.Filled())`, com `seletor` null
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe com `ParamName = "selector"`, e não há erro de validação
+
+#### Scenario: Regras null com valor null
+- **GIVEN** `Pedido? pedido = null` e `.Member(x => x.Nome, regras!)`, com `regras` null
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe com `ParamName = "member"`, e não há erro de validação
+
+#### Scenario: Seletor ou regras null depois de um crítico
+- **GIVEN** `nome = ""` e um `Member` com o seletor ou as regras null depois de `n.Filled()`
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe
+
 ### Requirement: Caminho dos membros
 O caminho de um `Member` MUST ser o caminho do pai + `"."` + o corpo do seletor sem o parâmetro do lambda. Se o corpo não
 começa com o parâmetro, MUST ser usado o corpo inteiro. Nos itens de `Each`, o índice MUST ser acrescentado como `[n]`.
@@ -347,7 +367,7 @@ Na v1, o `Modify` MUST existir somente como estágio da cadeia: ele MUST NOT est
 
 #### Scenario: Modify dentro do Member
 - **WHEN** o dev escreve `.Member(x => x.Cep, c => c.NotNull().Modify(v => v.Replace("-", "")))`
-- **THEN** o código não compila
+- **THEN** o código não compila (`CS0411`)
 
 ### Requirement: Modify recebe null
 Numa cadeia que pode ser null, o `Modify` MUST ser executado também quando o valor é null, e a transformação MUST

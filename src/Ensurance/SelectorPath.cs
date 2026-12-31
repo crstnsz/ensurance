@@ -28,7 +28,7 @@ internal static partial class SelectorPath
 
     // Os literais são casados primeiro, inteiros, para que um ponto dentro deles não pareça um acesso a membro.
     // O ponto só é acesso quando vem um nome depois: em `1 .. 3`, `.. x.Itens` e `.5` ele é outra coisa.
-    // O `?` seguido de `[...] :` é de um ternário, não um operador de null.
+    // O `?` de um ternário antes de `[` some junto com os de null: limite aceito no design (Risks, D1).
     [GeneratedRegex(
         """"
           (?<keep> (?<quotes>"{3,}) .*? \k<quotes> )
@@ -37,7 +37,7 @@ internal static partial class SelectorPath
         | (?<keep> '(?:\\.|[^'\\])+' )
         | \s* (?:[?!]\s*)* (?<!\.) (?<keep>\.) \s* (?=[\p{L}_@])
         | ! (?=\s*\??\s*\[)
-        | (?<!\?) \? (?=\s*\[) (?!\s*\[[^\]]*\]\s*:)
+        | (?<!\?) \? (?=\s*\[)
         | \s* ! $
         """",
         RegexOptions.IgnorePatternWhitespace | RegexOptions.Singleline | RegexOptions.CultureInvariant)]
