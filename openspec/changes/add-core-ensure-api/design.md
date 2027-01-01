@@ -482,6 +482,9 @@ null chega como null, e a expressão de coleção continua escolhendo o span.
 
 **`Each` (2026-12-30)**: vale o mesmo que no `Member`, inclusive com a coleção null ou vazia.
 
+**`When` (2027-01-01)**: vale o mesmo para o predicado e o lambda de regras, inclusive com o predicado falso. A conferência
+só compara as duas referências com null: não chama o predicado nem as regras, e não aloca.
+
 **Alternativas descartadas**
 - Conferir só quando a regra é avaliada: um campo opcional esconderia o erro até alguém preenchê-lo.
 - Virar erro de validação: culparia o usuário final por um bug do código.

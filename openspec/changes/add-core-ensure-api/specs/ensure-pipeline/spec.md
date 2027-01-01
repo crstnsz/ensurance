@@ -324,6 +324,26 @@ predicado lê.
 - **WHEN** a validação roda
 - **THEN** nenhuma regra de `Cnpj` é avaliada
 
+### Requirement: Argumentos null no When
+Um predicado ou um lambda de regras null é erro de quem escreveu a validação: o `When` MUST lançar
+`ArgumentNullException` sempre que é chamado, mesmo que o valor atual seja null, que um crítico anterior o fizesse ser
+pulado ou que o predicado seja falso. A conferência MUST NOT executar o predicado nem as regras.
+
+#### Scenario: Predicado null com valor null
+- **GIVEN** `string? nome = null` e `.When(predicado!, n => n.Filled())`, com `predicado` null
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe com `ParamName = "predicate"`, e não há erro de validação
+
+#### Scenario: Regras null com predicado falso
+- **GIVEN** `nome = "Ana"` e `.When(_ => false, regras!)`, com `regras` null
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe com `ParamName = "then"`, e não há erro de validação
+
+#### Scenario: Predicado ou regras null depois de um crítico
+- **GIVEN** `nome = ""` e um `When` com o predicado ou as regras null depois de `n.Filled()`
+- **WHEN** a validação roda
+- **THEN** uma `ArgumentNullException` sobe
+
 ### Requirement: When não é um ramo
 O `When` aplica regras ao mesmo valor e MUST se comportar como um `if`: um erro crítico dentro dele MUST ter o mesmo
 efeito que teria sem o `When`, ou seja, cancelar o restante do `That` (ou do `Member`/item de `Each`) que o contém e, na
