@@ -4,7 +4,7 @@
 > ao encerrar uma sessão com trabalho pela metade, atualize as seções abaixo (o histórico fica no `proposal.md` e
 > nas revisões).
 
-**Atualizado em**: 2026-12-30
+**Atualizado em**: 2027-01-01
 
 ## Estado
 - Tasks 1.1 a 1.4 implementadas pelo ciclo, com commit.
@@ -26,8 +26,7 @@
   `ItemBranches`; 128 testes passando.
 
 ## Próxima ação
-A task **3.4** (`When`), pelo `/ciclo`. Antes dela, o usuário copia e commita a redação nova das regras F7 e R12
-(`Aggregate` com lambda `static` no caminho válido, decidida em 2026-12-30 por causa do `Each`).
+A task **3.4** (`When`), pelo `/ciclo`.
 
 ## Pendências
 - Dos pareceres da 3.3 (`3.3-testes-1.md`, `3.3-codigo-1.md`), adiado para a 3.6 pelo usuário:

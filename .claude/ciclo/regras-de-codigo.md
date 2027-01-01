@@ -54,9 +54,11 @@ biblioteca (registrar um erro, trocar o registro global de mensagens) ficam em t
 nunca por captura.
 *Por quê:* lambda `static` não aloca closure (R12), e o compilador impede a captura sem querer.
 
-**F7. Iteração: LINQ no caminho do erro, `foreach` no caminho válido.** O `foreach` não altera variáveis de fora dele
-(F4): cada passo produz um valor novo.
-*Por quê:* LINQ aloca, e o caminho válido não pode alocar (R12).
+**F7. Percorrer acumulando é `Aggregate` com lambda `static`, nos dois caminhos.** O estado inteiro (erros, índice,
+argumentos) vai no acumulador, um `struct` ou uma tupla, e cada passo devolve um valor novo (F4). Os outros operadores
+do LINQ ficam no caminho do erro. Um `foreach` não altera variáveis de fora dele.
+*Por quê:* acumular num `foreach` exige reatribuir variáveis (F4). O `Aggregate` com lambda `static` não cria closure nem
+iterador: só pode alocar o enumerador da própria coleção, que a spec aceita no `Each` (decidido em 2026-12-30).
 
 ## Responsabilidade única (S)
 
@@ -118,9 +120,10 @@ design antes.
 
 ## Desempenho (design D6)
 
-**R12. O caminho válido não aloca.** No código que roda quando o valor é válido não pode haver: LINQ, interpolação ou
-`string.Format`, lambda que captura variável, boxing (`object`, interface sobre `struct`), arrays `params`, criação de
-coleções. Tudo isso só no caminho do erro.
+**R12. O caminho válido não aloca.** No código que roda quando o valor é válido não pode haver: operador do LINQ
+diferente do `Aggregate` da F7, interpolação ou `string.Format`, lambda que captura variável, boxing (`object`, interface
+sobre `struct`), arrays `params`, criação de coleções. Tudo isso só no caminho do erro. O enumerador da coleção do
+usuário, no `Each`, não conta: é alocação do código dele.
 *Por quê:* a validação roda em todo construtor e todo endpoint.
 
 **R13. `Ensuring`, `Rules` e as opções são `readonly struct` pequenos:** valor + referências, nenhum campo além do que
