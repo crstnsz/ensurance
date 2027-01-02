@@ -24,11 +24,20 @@
   árvores aleatórias; 117 testes passando.
 - Task 3.3 implementada: `Each(seletor, regras)` (D26) em `BranchExtensions`/`BranchValueExtensions`, itens percorridos em
   `ItemBranches`; 128 testes passando.
+- Task 3.4 implementada: `When` em `BranchExtensions`, aplicado ao mesmo valor por `Rules.ApplyWhen` (D14), com argumento
+  null recusado na entrada (D21); 136 testes passando.
 
 ## Próxima ação
-A task **3.4** (`When`), pelo `/ciclo`.
+A task **3.5** (sem teste): guia dos ramos em `docs/`.
 
 ## Pendências
+- Dos pareceres da 3.4 (`3.4-testes-*.md`, `3.4-codigo-1.md`):
+  - Para a 3.6, conferidos só à mão: `When` sobre valor null (inclusive `int?`) não roda o predicado; o predicado não roda
+    depois de um crítico do próprio valor nem de um `Modify` cancelado; `.Critical()` depois do `When` não compila.
+  - Para a 3.6: no `When` com argumento null depois de um crítico, conferir o `ParamName` e que o predicado não roda.
+  - O D10 não cita o `When` em `BranchExtensions`.
+  - A spec não diz que os argumentos das regras de dentro de um `When`, `Member` ou `Each` pulado não são conferidos (só o
+    D21 diz).
 - Dos pareceres da 3.3 (`3.3-testes-1.md`, `3.3-codigo-1.md`), adiado para a 3.6 pelo usuário:
   - Falta teste de regras null no `Each` com a coleção null.
   - Falta teste de que um crítico num item não para o `That` pai nem o `Modify` (conferido só à mão).

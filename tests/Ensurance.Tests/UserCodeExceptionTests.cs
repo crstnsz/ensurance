@@ -32,4 +32,19 @@ public sealed class UserCodeExceptionTests
 
         Assert.Throws<DivideByZeroException>(act);
     }
+
+    [Fact]
+    public void Excecao_no_predicado_do_When()
+    {
+        var pedido = new Pedido { Entrega = null };
+
+        // O predicado roda mesmo depois de o `Member` falhar: a biblioteca não protege o que ele lê.
+        Action act = () => pedido.Ensure()
+            .That(p => p
+                .Member(x => x.Entrega, e => e.NotNull())
+                .When(x => x.Entrega!.Cidade == "Recife", r => r.Member(x => x.Nome, n => n.Filled())))
+            .ToResult();
+
+        Assert.Throws<NullReferenceException>(act);
+    }
 }

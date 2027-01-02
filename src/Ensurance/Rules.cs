@@ -75,7 +75,23 @@ public readonly struct Rules<T, N, L>
                 HasValue,
                 ErrorCollector.AppendChild(Errors, validate(value, state), selector, toSegment),
                 BranchState.Running),
-            _ => new(Value, HasValue, Errors, _state),
+            _ => EndStep<N>(),
+        };
+
+    /// <summary>
+    /// Aplica as regras a este mesmo valor se a condição é verdadeira. Não cria um ramo: os erros e um crítico das regras
+    /// ficam neste. A condição não roda quando o valor é null nem depois de um erro crítico.
+    /// </summary>
+    /// <typeparam name="TNullability">Marcador das regras condicionais. Não sai daqui: elas podem não ter rodado.</typeparam>
+    /// <typeparam name="TStep">Último passo das regras condicionais.</typeparam>
+    internal Rules<T, N, Step.None> ApplyWhen<TNullability, TStep>(
+        Func<T, bool> predicate,
+        Func<Rules<T, N, Step.None>, Rules<T, TNullability, TStep>> then)
+        => (IsStopped, HasValue, Value) switch
+        {
+            (false, true, { } value) when predicate(value)
+                => then(EndStep<N>()).EndStep<N>(),
+            _ => EndStep<N>(),
         };
 
     /// <summary>
@@ -89,4 +105,8 @@ public readonly struct Rules<T, N, L>
                 => new(Value, HasValue, ErrorCollector.PromoteLast(errors), BranchState.Stopped),
             _ => this,
         };
+
+    // Troca só os marcadores: o valor, os erros e o estado continuam os mesmos.
+    private Rules<T, TNullability, Step.None> EndStep<TNullability>()
+        => new(Value, HasValue, Errors, _state);
 }
