@@ -1,0 +1,14 @@
+diff --git a/tests/Ensurance.Tests/ModifyOutputNullabilityTests.cs b/tests/Ensurance.Tests/ModifyOutputNullabilityTests.cs
+index 4541eb2..8361a9a 100644
+--- a/tests/Ensurance.Tests/ModifyOutputNullabilityTests.cs
++++ b/tests/Ensurance.Tests/ModifyOutputNullabilityTests.cs
+@@ -69,9 +69,5 @@ public sealed class ModifyOutputNullabilityTests
+         string? r = idade.Ensure().Modify(x => x?.ToString()).That(t => t.MinLength(1)).GetOrThrow();
+ 
+         Assert.Null(r);
+-        SnippetCompiler.AssertDiagnostic(
+-            expectedId: "CS8600",
+-            parameters: "int? idade",
+-            statements: "string r = idade.Ensure().Modify(x => x?.ToString()).GetOrThrow();");
+     }
+ }

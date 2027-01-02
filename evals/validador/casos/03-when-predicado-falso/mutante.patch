@@ -1,0 +1,13 @@
+diff --git a/src/Ensurance/Rules.cs b/src/Ensurance/Rules.cs
+index af33b31..966373c 100644
+--- a/src/Ensurance/Rules.cs
++++ b/src/Ensurance/Rules.cs
+@@ -91,6 +91,8 @@ public readonly struct Rules<T, N, L>
+         {
+             (false, true, { } value) when predicate(value)
+                 => then(EndStep<N>()).EndStep<N>(),
++            (false, true, not null) when then(EndStep<N>()) is var _
++                => EndStep<N>(),
+             _ => EndStep<N>(),
+         };
+ 

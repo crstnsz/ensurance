@@ -1,0 +1,19 @@
+diff --git a/src/Ensurance/EnsureExtensions.cs b/src/Ensurance/EnsureExtensions.cs
+index 3064f7f..641f8da 100644
+--- a/src/Ensurance/EnsureExtensions.cs
++++ b/src/Ensurance/EnsureExtensions.cs
+@@ -85,12 +85,12 @@ public static class EnsureExtensions
+     /// string? texto = idadeOpcional.Ensure().Modify(i => i?.ToString()).That(t => t.MaxLength(3)).GetOrThrow();
+     /// </code>
+     /// </example>
+-    public static Ensuring<TResult, MaybeNull> Modify<T, TResult>(
++    public static Ensuring<TResult, NotNull> Modify<T, TResult>(
+         this Ensuring<T, MaybeNull> ensuring,
+         Func<T?, TResult?> transform)
+         where T : struct
+         where TResult : class
+-        => ensuring.Transform<T?, TResult, MaybeNull>(ensuring.ToNullable(), transform);
++        => ensuring.Transform<T?, TResult, NotNull>(ensuring.ToNullable(), transform);
+ 
+     /// <summary>Encerra uma cadeia sem <c>NotNull()</c> nem <c>Filled()</c>: o valor do resultado é anulável.</summary>
+     /// <example>

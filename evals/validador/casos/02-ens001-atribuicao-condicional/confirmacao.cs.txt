@@ -1,0 +1,16 @@
+namespace Ensurance.Tests;
+
+public sealed class Holder
+{
+    public EnsureResult<string>? Resultado { get; set; }
+}
+
+public sealed class SondaTests
+{
+    [Fact]
+    public Task Atribuicao_condicional_nao_e_descarte()
+        => SnippetCompiler.AssertDiscards(
+            expectedExpressions: [],
+            parameters: "Ensurance.Tests.Holder? holder, string? nome",
+            statements: "holder?.Resultado = nome.Ensure().That(x => x.NotNull()).ToResult();");
+}

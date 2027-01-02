@@ -1,0 +1,23 @@
+diff --git a/tests/Ensurance.Tests/WhenTests.cs b/tests/Ensurance.Tests/WhenTests.cs
+index 9f62922..4f67878 100644
+--- a/tests/Ensurance.Tests/WhenTests.cs
++++ b/tests/Ensurance.Tests/WhenTests.cs
+@@ -20,17 +20,11 @@ public sealed class WhenTests
+     public void Predicado_falso()
+     {
+         var input = new { Tipo = TipoPessoa.Fisica, Cnpj = "" };
+-        var evaluated = new List<string>();
+ 
+         var output = input.Ensure()
+-            .That(p => p.When(x => x.Tipo == TipoPessoa.Juridica, pj =>
+-            {
+-                evaluated.Add("When");
+-                return pj.Member(x => x.Cnpj, c => c.Filled());
+-            }))
++            .That(p => p.When(x => x.Tipo == TipoPessoa.Juridica, pj => pj.Member(x => x.Cnpj, c => c.Filled())))
+             .GetOrThrow();
+ 
+-        Assert.Empty(evaluated);
+         Assert.Same(input, output);
+     }
+ }

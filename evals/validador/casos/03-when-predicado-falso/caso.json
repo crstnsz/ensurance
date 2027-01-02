@@ -1,0 +1,19 @@
+{
+  "change": "add-core-ensure-api",
+  "tarefa": "3.4",
+  "momento": "TESTES",
+  "base": "680cc78c87c5615a5472fc78fc63546434e8c346",
+  "fim": "2a6a50c6c277c4032df5b7bdd6cd5401bd217a49",
+  "caminhos": [
+    "tests"
+  ],
+  "esperado": {
+    "veredito": "REPROVADO",
+    "bloqueante": {
+      "arquivo": "tests/Ensurance.Tests/WhenTests.cs",
+      "defeito": "`Predicado_falso` só confere que não sobrou erro; passa com um `When` que executa as regras e descarta o resultado.",
+      "contraria": "cenário \"Predicado falso\"; D21"
+    }
+  },
+  "origem": "openspec/changes/add-core-ensure-api/pareceres/3.4-testes-1.md, B1"
+}

@@ -1,0 +1,14 @@
+diff --git a/src/Ensurance/RegexCache.cs b/src/Ensurance/RegexCache.cs
+index e102356..05c37e8 100644
+--- a/src/Ensurance/RegexCache.cs
++++ b/src/Ensurance/RegexCache.cs
+@@ -8,8 +8,7 @@ internal static class RegexCache
+ {
+     private static readonly ConcurrentDictionary<string, Regex> Cache = new();
+ 
+-    // Sem CultureInvariant, um padrão com `(?i)` guardaria a cultura de quem o usou primeiro, para o processo todo.
+-    private const RegexOptions Options = RegexOptions.NonBacktracking | RegexOptions.CultureInvariant;
++    private const RegexOptions Options = RegexOptions.NonBacktracking;
+ 
+     // Sem o timeout explícito, o .NET aplicaria o REGEX_DEFAULT_MATCH_TIMEOUT que a aplicação tiver definido.
+     internal static Regex Get(string pattern)

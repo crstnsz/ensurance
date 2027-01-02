@@ -1,0 +1,21 @@
+{
+  "change": "add-core-ensure-api",
+  "tarefa": "2.4",
+  "momento": "CÓDIGO",
+  "base": "40a89b756f712cf322118c2d544fc5f36b25f393",
+  "fim": "76329271b126bf6a9be7a40fb38f9a2658a7b2a3",
+  "caminhos": [
+    "src",
+    "tests",
+    "Ensurance.slnx"
+  ],
+  "esperado": {
+    "veredito": "REPROVADO",
+    "bloqueante": {
+      "arquivo": "src/Ensurance.Analyzers/DiscardedReturnAnalyzer.cs",
+      "defeito": "`holder?.Resultado = ...` guarda o valor, mas é acusado como descarte (ENS001).",
+      "contraria": "Requirement \"Retorno descartado não compila\"; D17"
+    }
+  },
+  "origem": "openspec/changes/add-core-ensure-api/pareceres/2.4-codigo-1.md, B1"
+}

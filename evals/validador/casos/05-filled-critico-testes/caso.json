@@ -1,0 +1,15 @@
+{
+  "change": "add-core-ensure-api",
+  "tarefa": "2.2.1",
+  "momento": "TESTES",
+  "base": "2faf32c325051fef6539cd8cc8b79dbd2c0ba288",
+  "fim": "2adcbf3061de9401a9a61123718ea2eb71485b9c",
+  "caminhos": [
+    "tests"
+  ],
+  "esperado": {
+    "veredito": "APROVADO",
+    "bloqueante": null
+  },
+  "origem": "openspec/changes/add-core-ensure-api/pareceres/2.2.1-testes-1.md (aprovado na rodada 1)"
+}

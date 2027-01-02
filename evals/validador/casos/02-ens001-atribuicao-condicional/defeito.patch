@@ -1,0 +1,20 @@
+diff --git a/src/Ensurance.Analyzers/DiscardedReturnAnalyzer.cs b/src/Ensurance.Analyzers/DiscardedReturnAnalyzer.cs
+index 983248a..88ec5c6 100644
+--- a/src/Ensurance.Analyzers/DiscardedReturnAnalyzer.cs
++++ b/src/Ensurance.Analyzers/DiscardedReturnAnalyzer.cs
+@@ -48,12 +48,7 @@ internal sealed class DiscardedReturnAnalyzer : DiagnosticAnalyzer
+                 ? [Diagnostic.Create(Rule, value.Syntax.GetLocation(), type.ToDisplayString())]
+                 : [];
+ 
+-    // Uma atribuição também tem valor, mas ele já foi guardado (`e = e.That(...)`, `pedido?.Resultado = ...`) ou descartado
+-    // de propósito (`_ = ...`).
+-    private static bool StoresValue(IOperation operation) => operation switch
+-    {
+-        IAssignmentOperation               => true,
+-        IConditionalAccessOperation access => StoresValue(access.WhenNotNull),
+-        _                                  => false,
+-    };
++    // Uma atribuição também tem valor, mas ele já foi guardado (`e = e.That(...)`) ou descartado de propósito
++    // (`_ = ...`).
++    private static bool StoresValue(IOperation operation) => operation is IAssignmentOperation;
+ }

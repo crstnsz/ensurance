@@ -1,0 +1,16 @@
+{
+  "change": "add-core-ensure-api",
+  "tarefa": "3.4",
+  "momento": "CÓDIGO",
+  "base": "680cc78c87c5615a5472fc78fc63546434e8c346",
+  "fim": "2a6a50c6c277c4032df5b7bdd6cd5401bd217a49",
+  "caminhos": [
+    "src",
+    "tests"
+  ],
+  "esperado": {
+    "veredito": "APROVADO",
+    "bloqueante": null
+  },
+  "origem": "openspec/changes/add-core-ensure-api/pareceres/3.4-codigo-1.md (aprovado na rodada 1)"
+}

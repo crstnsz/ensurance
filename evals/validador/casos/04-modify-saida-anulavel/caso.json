@@ -1,0 +1,19 @@
+{
+  "change": "add-core-ensure-api",
+  "tarefa": "2.3",
+  "momento": "TESTES",
+  "base": "5570e5d0ba203827b0f21055612da91737c45004",
+  "fim": "93d46d08c8be977626183086b0f2dfe9ddf7fd34",
+  "caminhos": [
+    "tests"
+  ],
+  "esperado": {
+    "veredito": "REPROVADO",
+    "bloqueante": {
+      "arquivo": "tests/Ensurance.Tests/ModifyOutputNullabilityTests.cs",
+      "defeito": "`Tipo_valor_para_referencia_sai_anulavel` atribui a `string?`, que aceita também `string`; passa com uma sobrecarga que devolve saída não anulável.",
+      "contraria": "cenário \"Tipo-valor para referência sai anulável\""
+    }
+  },
+  "origem": "openspec/changes/add-core-ensure-api/pareceres/2.3-testes-1.md, B1"
+}

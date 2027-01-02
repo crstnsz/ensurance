@@ -1,0 +1,20 @@
+{
+  "change": "add-core-ensure-api",
+  "tarefa": "1.2",
+  "momento": "CÓDIGO",
+  "base": "cc7eed52486eb4e627ffe48f9fb885473e044f9f",
+  "fim": "6382012e491879a7e0370cbab2f2dba87ef09e5d",
+  "caminhos": [
+    "src",
+    "tests"
+  ],
+  "esperado": {
+    "veredito": "REPROVADO",
+    "bloqueante": {
+      "arquivo": "src/Ensurance/RegexCache.cs",
+      "defeito": "O Regex entra no cache sem CultureInvariant: a cultura de quem usa o padrão primeiro vale para o processo todo.",
+      "contraria": "Requirement \"Ordem dos erros\"; D5"
+    }
+  },
+  "origem": "openspec/changes/add-core-ensure-api/pareceres/1.2-codigo-1.md, B1"
+}

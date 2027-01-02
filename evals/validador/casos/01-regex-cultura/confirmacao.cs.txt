@@ -1,0 +1,26 @@
+using System.Globalization;
+
+namespace Ensurance.Tests;
+
+public sealed class SondaTests
+{
+    [Fact]
+    public void Cultura_de_quem_usa_primeiro_nao_muda_o_resultado()
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+            _ = "x".Ensure().That(x => x.Matches(@"(?i)\Aid\z")).ToResult();
+
+            CultureInfo.CurrentCulture = new CultureInfo("pt-BR");
+            var result = "ID".Ensure().That(x => x.Matches(@"(?i)\Aid\z")).ToResult();
+
+            Assert.True(result is Valid<string>);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+}
